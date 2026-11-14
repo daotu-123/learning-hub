@@ -68,7 +68,31 @@ def connect(db_path=None) -> sqlite3.Connection:
     """打开 usage.db 并保证表结构存在。
 
     `db_path` 只为测试注入用（指向临时目录）；生产一律走 config.USAGE_DB。
+
+    2026-11-14 加固（来自使用痕迹复核）：
+    - `journal_mode=WAL`：原库是 `delete` 模式，PC 与手机同时写会直接
+      `database is locked`。本产品的核心卖点恰恰是双端写，必须开 WAL。
+    - `busy_timeout`：WAL 下仍有短锁竞争，给 5s 退避，避免瞬间 500。
+    - `synchronous=NORMAL`：WAL 下的常规折中，掉电最多丢最后几个事务。
+    - `user_version`：此前恒为 0，没有任何迁移版本，改表结构只能删库。
+      这里把它推进到 1，作为"从此有版本号"的起点；后续加字段时按版本号递增。
     """
-    con = sqlite3.connect(db_path or USAGE_DB)
+    con = sqlite3.connect(db_path or USAGE_DB, timeout=5.0)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA synchronous=NORMAL")
+    con.execute("PRAGMA busy_timeout=5000")
     ensure_schema(con)
+    _ensure_user_version(con)
     return con
+
+
+SCHEMA_VERSION = 1
+
+
+def _ensure_user_version(con: sqlite3.Connection) -> None:
+    """把 user_version 从 0 提到 SCHEMA_VERSION；已是更高版本则不降级。"""
+    cur = con.execute("PRAGMA user_version").fetchone()
+    current = int(cur[0]) if cur else 0
+    if current < SCHEMA_VERSION:
+        con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+        con.commit()

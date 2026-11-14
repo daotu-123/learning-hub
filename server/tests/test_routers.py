@@ -1,4 +1,4 @@
-"""routers/ 拆分回归测试（M1b-2）。
+﻿"""routers/ 拆分回归测试（M1b-2）。
 
 锁三件事：
 1. **注册顺序**：main.py 自己的 35 条路由必须是 EXPECTED_OWN 这个确切序列
@@ -31,6 +31,8 @@ EXPECTED_OWN = [
     ("GET", "/api/auth/me"),
     ("PUT", "/api/auth/password"),
     # static_pages
+    ("GET", "/hub/"),
+    ("GET", "/app/"),
     ("GET", "/hub"),
     ("GET", "/server.js"),
     ("GET", "/hub/{path:path}"),
@@ -120,7 +122,7 @@ def test_total_route_count(all_routes):
 
     任何增删路由都会走到这里。如果是故意改的，请同步更新本断言与 EXPECTED_OWN。
     """
-    assert len(all_routes) == 78, (
+    assert len(all_routes) == 80, (
         f"路由条数变了: {len(all_routes)}（期望 78 = 基线 73 + M2a 的 4 个身份端点 "
         f"+ M2c-P3 的 1 个媒体签名端点）。"
         f"新增/删除路由都会走到这里，如果是故意改的，请同步更新本断言与 EXPECTED_OWN。"

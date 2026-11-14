@@ -15,11 +15,28 @@ import sys
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from config import HUB_ROOT
 
 router = APIRouter(tags=["static"])
+
+
+@router.get("/hub/")
+def hub_page_slash():
+    """`/hub/` 规范化到 `/hub`。
+
+    使用痕迹里 `/hub/` 出现过 404、`/hub` 200：通配路由 `/hub/{path:path}` 把空
+    path 接走，去 hub_web 目录下找文件自然找不到。浏览器书签/历史里存了带斜杠的
+    地址就是死链。这里显式给 307（保持方法）到规范地址。
+    """
+    return RedirectResponse(url="/hub", status_code=307)
+
+
+@router.get("/app/")
+def app_index_slash():
+    """`/app/` 规范化到 `/app`（同上；SPA 入口另有一条 `/app/{path:path}` 兜底）。"""
+    return RedirectResponse(url="/app", status_code=307)
 
 HUB_WEB = HUB_ROOT / "server" / "hub_web"
 if not HUB_WEB.exists() and getattr(sys, "frozen", False):

@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 Workbench PC Sync Server (工作台 PC 端同步服务器)
 - 局域网内供 Android App 访问
@@ -67,6 +67,7 @@ import media_sign
 # M1b-2：settings 读写已下沉 common.py（auth_token 与 routers/settings 共用）。
 from common import get_settings, save_settings
 from config import DATA_DIR, HUB_AUTH_TOKEN, HUB_HOST, HUB_PORT, HUB_PUBLIC, UDP_PORT
+from config import _env_bool as config_env_bool
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -152,7 +153,16 @@ def _request_token(request) -> str:
 
 
 # ---------------------------------------------------------------- app
-app = FastAPI(title="Workbench Sync Server", version="1.1.0")
+# 公网模式（HUB_PUBLIC=1）下关闭交互式文档与 OpenAPI 清单：
+#   /docs、/redoc、/openapi.json 会把全部端点、参数、模型一次性公示出来，
+#   对公网暴露等于给探测者一份说明书。本机/局域网模式保持开启（调试要用）。
+app = FastAPI(
+    title="Workbench Sync Server",
+    version="1.1.0",
+    docs_url=None if HUB_PUBLIC else "/docs",
+    redoc_url=None if HUB_PUBLIC else "/redoc",
+    openapi_url=None if HUB_PUBLIC else "/openapi.json",
+)
 # allow_private_network=True：APK 页面源是 http://appassets.androidplatform.net
 # （私有网络地址），访问 LAN 的 http://192.168.x.x:8637 时 Chrome 会发
 # Access-Control-Request-Private-Network 预检。Starlette 的 CORSMiddleware 默认
@@ -543,21 +553,38 @@ if __name__ == "__main__":
         print("  服务已在运行，已为你打开网页。")
         sys.exit(0)
 
-    # 后台线程：服务就绪后自动打开浏览器（打包为无窗口 exe 时这是唯一可见反馈）
-    def _open_browser():
-        import urllib.request
-        import webbrowser
-        for _ in range(40):
-            time.sleep(0.5)
+    # 自动开浏览器：桌面双击运行时是"唯一可见反馈"，但以下场景必须闭嘴——
+    #   · 公网/服务化（HUB_PUBLIC=1，或由服务管理器拉起）：后台服务每次重启都弹窗是骚扰
+    #   · 显式关闭（HUB_NO_BROWSER=1）
+    #   · stdout 不是控制台（重定向/无窗口）：没人看得见那个窗口，只会干扰自动化
+    def _auto_open_allowed() -> bool:
+        if HUB_PUBLIC:
+            return False
+        if config_env_bool("HUB_NO_BROWSER"):
+            return False
+        try:
+            return bool(sys.stdout and sys.stdout.isatty())
+        except Exception:
+            return False
+
+    if _auto_open_allowed():
+        # 后台线程：服务就绪后自动打开浏览器（打包为无窗口 exe 时这是唯一可见反馈）
+        def _open_browser():
+            import urllib.request
+            import webbrowser
+            for _ in range(40):
+                time.sleep(0.5)
+                try:
+                    urllib.request.urlopen(f"http://127.0.0.1:{SERVER_PORT}/", timeout=1)
+                    break
+                except Exception:
+                    pass
             try:
-                urllib.request.urlopen(f"http://127.0.0.1:{SERVER_PORT}/", timeout=1)
-                break
+                webbrowser.open(f"http://127.0.0.1:{SERVER_PORT}/hub")
             except Exception:
                 pass
-        try:
-            webbrowser.open(f"http://127.0.0.1:{SERVER_PORT}/hub")
-        except Exception:
-            pass
 
-    threading.Thread(target=_open_browser, daemon=True).start()
+        threading.Thread(target=_open_browser, daemon=True).start()
+    else:
+        print("  （后台/服务模式：不自动打开浏览器；需要时手动访问上面的地址）", flush=True)
     uvicorn.run(app, host=HUB_HOST, port=SERVER_PORT, log_level="info", log_config=LOG_CONFIG)

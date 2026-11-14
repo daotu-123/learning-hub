@@ -84,7 +84,29 @@ async function hubFetch(path: string, opts: RequestInit = {}): Promise<Response>
   return r
 }
 
+/**
+ * GET 请求的在途合并（2026-11-14）。
+ *
+ * 使用痕迹里同一个端点会在 158ms 内被打两次（settings / today / overview 各有
+ * 一组）：父组件与子组件各自 onMounted 拉一次。本地感觉不到，手机上等于每次
+ * 打开都多跑一倍的流量与等待。这里按 path 合并**在途**请求——只合并尚未完成的，
+ * 不做结果缓存，所以不会读到陈旧数据，也不影响写操作。
+ */
+const inflightGet = new Map<string, Promise<any>>()
+
 async function apiHub<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
+  const method = String((opts as any).method || 'GET').toUpperCase()
+  if (method === 'GET') {
+    const running = inflightGet.get(path)
+    if (running) return running as Promise<T>
+    const p = (async () => {
+      const r = await hubFetch(path, opts)
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200))
+      return r.json()
+    })().finally(() => { inflightGet.delete(path) })
+    inflightGet.set(path, p)
+    return p
+  }
   const r = await hubFetch(path, opts)
   if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200))
   return r.json()
