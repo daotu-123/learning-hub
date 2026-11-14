@@ -32,7 +32,7 @@ router = APIRouter(prefix="/api/hub", tags=["hub"])
 # M1a：data 目录改由 config 单一来源（原为本文件硬编码），
 # 否则 HUB_DATA_DIR 环境变量只会改变 main.py 的落点而这里不跟着变。
 import config
-from config import DATA_DIR, HUB_PORT, HUB_PUBLIC
+from config import DATA_DIR, HUB_PORT, HUB_PUBLIC, HUB_ROOT
 
 SETTINGS_JSON = DATA_DIR / "settings.json"
 WALLPAPER_DIR = DATA_DIR / "wallpapers"
@@ -41,7 +41,11 @@ WALLPAPER_DIR.mkdir(parents=True, exist_ok=True)
 # 自己写 sqlite3.connect + CREATE TABLE（那两处已并入 usage_db.SCHEMA）
 
 # 网页热更新源（单 App：web_dist/app 与 APK assets/www 同构；VERSION 为整数版本号）
-WEB_ROOT = Path(r"<项目根>\server\web_dist")
+#
+# 2026-11-14 修：这里曾写死 <项目根>\server\web_dist。仓库搬家后该路径
+# 不存在，_web_files() 直接返回 []，热更新清单变空（页面仍能开，因为静态托管走
+# config.HUB_ROOT），属于"只有热更新悄悄失效"的静默故障。改为跟随 HUB_ROOT。
+WEB_ROOT = Path(HUB_ROOT) / "server" / "web_dist"
 if not WEB_ROOT.exists() and getattr(sys, "frozen", False):
     # PyInstaller 打包运行时：磁盘路径缺失时回退到包内资源（web_dist 随 --add-data 打入）
     WEB_ROOT = Path(sys._MEIPASS) / "web_dist"

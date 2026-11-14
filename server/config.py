@@ -77,7 +77,27 @@ def _env_bool(name: str, default: str = "0") -> bool:
 
 # ---------------------------------------------------------------- 项目根
 # 原 main.py:30 的硬编码。VPS 上项目不会装在 <项目根>，必须可覆盖。
-HUB_ROOT = _env_path("HUB_ROOT", r"<项目根>")
+#
+# 2026-11-14 修：缺省值不再写死仓库绝对路径，否则仓库被搬走（本次从
+# <项目根> 搬到 <项目根>）后，静态托管仍去旧路径找
+# server/web_dist，/app 与 /hub 全 404，而 HUB_DATA_DIR 又指对新目录——
+# 表现为"服务能起、页面打不开"，极难判断是路径问题。
+#   · 打包运行（frozen）：exe 所在目录（部署目录），与 DATA_DIR 缺省口径一致
+#   · 源码运行：本文件上两级的仓库根（config.py → server → 仓库根）
+# 显式设 HUB_ROOT 仍然最优先，行为与之前一致。
+def _default_root() -> str:
+    if getattr(sys, "frozen", False):
+        try:
+            return str(Path(sys.executable).resolve().parent)
+        except OSError:
+            return str(Path.cwd())
+    try:
+        return str(Path(__file__).resolve().parent.parent)
+    except OSError:
+        return str(Path.cwd())
+
+
+HUB_ROOT = _env_path("HUB_ROOT", _default_root())
 PROJECT_ROOT = HUB_ROOT          # 兼容旧名（main.py 里以 APP_ROOT 引用）
 
 # ---------------------------------------------------------------- 监听地址

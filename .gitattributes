@@ -1,0 +1,5 @@
+﻿# 构建产物必须按字节原样落盘：热更新清单里的 sha256 是对文件字节算的，
+# 任何行尾转换都会让 APK 侧校验失败、热更新静默跳过。
+server/web_dist/** -text
+*.png binary
+*.ico binary

@@ -38,11 +38,16 @@ def test_ready_ok_in_test_env(client):
     assert all(c["ok"] for c in body["checks"].values()), body
 
 
-def test_ready_fails_when_usage_db_unreadable(client, monkeypatch):
+def test_ready_fails_when_usage_db_unreadable(client, monkeypatch, tmp_path):
     import health
 
-    # 指向一个非 SQLite 文件：只读打开会直接失败
-    monkeypatch.setattr(health, "USAGE_DB", health.Path("<项目根>/server/data/settings.json"))
+    # 指向一个存在但**不是 SQLite 库**的文件：只读打开会直接失败。
+    # 2026-11-14 修：原先写死 <项目根>/server/data/settings.json，
+    # 仓库搬家后该文件不存在，而"文件不存在"按设计算就绪（首启），
+    # 这条测试会静默退化成"断言 200 == 503"的假失败/假通过。
+    bogus = tmp_path / "not-a-db.bin"
+    bogus.write_bytes(b"not a sqlite database" * 32)
+    monkeypatch.setattr(health, "USAGE_DB", bogus)
     r = client.get("/health/ready")
     assert r.status_code == 503, r.text
     body = r.json()

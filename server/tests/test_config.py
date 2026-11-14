@@ -15,17 +15,24 @@ from pathlib import Path
 import pytest
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = SERVER_DIR.parent
 
-# 改动前的硬编码值（git 历史可查），逐个对照
+# 缺省值基线（与 git 历史里的硬编码一一对应）。
+#
+# 2026-11-14 变更：root / data 不再钉死仓库绝对路径。
+# 起因：仓库被搬动（<项目根> → <项目根>）后，config 仍把
+# 缺省根指向旧路径，静态托管去旧路径找 web_dist，/app 与 /hub 全 404，而数据目录
+# 又指对新仓库 —— "服务能起、页面打不开"，极难判断。现改为：源码运行 = 仓库根，
+# 打包运行 = exe 所在目录（见 config._default_root）。其余值仍逐字比对历史硬编码。
 HARDCODED = {
     "host": "0.0.0.0",
     "port": "8637",
-    "root": r"<项目根>",
+    "root": str(REPO_ROOT),
     "vault": r"<vault>",
     "favorites": r"<收藏库 vault>",
     "hermes": r"<hermes 脚本目录>",
     "deeptutor": r"<DeepTutor 数据目录>",
-    "data": r"<项目根>\server\data",
+    "data": str(REPO_ROOT / "server" / "data"),
     "udp_port": "8638",
 }
 
@@ -271,10 +278,11 @@ def test_frozen_data_dir_still_honours_env():
 
 
 def test_frozen_data_dir_independent_of_hub_root():
-    """打包时 HUB_ROOT 缺省仍是开发机路径，但 DATA_DIR 不能再跟着它走。"""
+    """打包时 HUB_ROOT 缺省变成 exe 目录，DATA_DIR 同样落在 exe 旁，二者不再指向开发机。"""
     got = _frozen_config_env({"_EXE_": r"C:\Deploy\LearningHub\LearningHub.exe"})
-    assert got["root"] == r"<项目根>"      # HUB_ROOT 保持历史缺省
-    assert "androd-app" not in got["data"]            # 但 DATA_DIR 不跟它走
+    assert got["root"] == r"C:\Deploy\LearningHub"     # 打包缺省根 = exe 所在目录
+    assert "androd-app" not in got["data"]             # DATA_DIR 不跟历史开发机路径走
+    assert got["data"] == r"C:\Deploy\LearningHub\data"
 
 
 def test_bad_port_raises_instead_of_silently_defaulting():
