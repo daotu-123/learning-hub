@@ -122,6 +122,16 @@ def local_bypass_enabled(env=None, public=None, bypass=None) -> bool:
     return bool(bypass)
 
 
-def udp_discovery_enabled(public: bool) -> bool:
-    """UDP 局域网自动发现广播是否开启。公网模式一律关。"""
-    return not public
+def udp_discovery_enabled(public: bool, local_only: bool = False) -> bool:
+    """UDP 局域网自动发现广播是否开启。
+
+    公网模式必须关（别向公网喊「我在这儿」）；本地模式也关——没有手机要发现它，
+    留着一个没人听的广播只会多一个失败面。
+    """
+    return not (public or local_only)
+
+
+def local_only_enabled(env=None) -> bool:
+    """`HUB_LOCAL_ONLY=1`：只用本机，不联网、不给手机用。"""
+    e = os.environ if env is None else env
+    return (e.get("HUB_LOCAL_ONLY") or "").strip().lower() in ("1", "true", "yes", "on")

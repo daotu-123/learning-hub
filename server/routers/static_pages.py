@@ -33,10 +33,26 @@ def hub_page_slash():
     return RedirectResponse(url="/hub", status_code=307)
 
 
+@router.get("/app")
+def app_index_no_slash():
+    """`/app` 规范化到 `/app/`——**方向与 /hub 相反，这是被 404 逼出来的**。
+
+    Vite 产物里的资源是相对路径（`./assets/index-xxx.js`）：
+      · 页面在 `/app/`  → 解析成 `/app/assets/...`  ✅
+      · 页面在 `/app`   → 解析成 `/assets/...`      ❌ 404
+    历史日志里 `/app/assets/*` 各 6 次 404 就是这么来的：入口少了尾斜杠。
+    所以 SPA 的规范地址必须带斜杠，`/app` 只做跳转。
+    """
+    return RedirectResponse(url="/app/", status_code=307)
+
+
 @router.get("/app/")
-def app_index_slash():
-    """`/app/` 规范化到 `/app`（同上；SPA 入口另有一条 `/app/{path:path}` 兜底）。"""
-    return RedirectResponse(url="/app", status_code=307)
+def app_index():
+    """新版单 App 入口（SPA index.html，规范地址带尾斜杠）。"""
+    p = APP_DIST / "index.html"
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="index.html 未构建")
+    return FileResponse(str(p))
 
 HUB_WEB = HUB_ROOT / "server" / "hub_web"
 if not HUB_WEB.exists() and getattr(sys, "frozen", False):
@@ -86,15 +102,6 @@ def hub_assets(path: str):
     p = HUB_WEB / path
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="文件不存在")
-    return FileResponse(str(p))
-
-
-@router.get("/app")
-def app_index():
-    """新版单 App 入口（SPA index.html）"""
-    p = APP_DIST / "index.html"
-    if not p.exists():
-        raise HTTPException(status_code=404, detail="SPA 未构建：请先在 web/ 目录执行 npm run build")
     return FileResponse(str(p))
 
 

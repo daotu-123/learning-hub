@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """
 Workbench PC Sync Server (工作台 PC 端同步服务器)
 - 局域网内供 Android App 访问
@@ -66,7 +66,7 @@ import media_sign
 # M1a 配置化：路径/端口/令牌全部来自 config（环境变量驱动，缺省值 = 原硬编码）。
 # M1b-2：settings 读写已下沉 common.py（auth_token 与 routers/settings 共用）。
 from common import get_settings, save_settings
-from config import DATA_DIR, HUB_AUTH_TOKEN, HUB_HOST, HUB_PORT, HUB_PUBLIC, UDP_PORT
+from config import DATA_DIR, HUB_AUTH_TOKEN, HUB_HOST, HUB_LOCAL_ONLY, HUB_PORT, HUB_PUBLIC, UDP_PORT
 from config import _env_bool as config_env_bool
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -418,9 +418,9 @@ def _log_security_mode():
 
     lg.warning(
         "运行模式=%s 监听=%s:%s UDP广播=%s 回环免令牌豁免=%s 受信代理=%s 数据目录=%s",
-        "公网" if HUB_PUBLIC else "本机/局域网",
+        "公网" if HUB_PUBLIC else ("仅本机" if HUB_LOCAL_ONLY else "本机/局域网"),
         HUB_HOST, SERVER_PORT,
-        "开" if publicmode.udp_discovery_enabled(HUB_PUBLIC) else "关",
+        "开" if publicmode.udp_discovery_enabled(HUB_PUBLIC, HUB_LOCAL_ONLY) else "关",
         "开" if publicmode.local_bypass_enabled() else "关",
         ",".join(str(n) for n in TRUSTED.nets) or "(空)",
         DATA_DIR,
@@ -492,7 +492,7 @@ if __name__ == "__main__":
     # 公网模式下关掉——广播是给同一广播域里的手机 App 用的，对外暴露时
     # 它只会告诉同网段所有设备"这里有个服务"，与目的相反。
     import platform
-    _udp_on = publicmode.udp_discovery_enabled(HUB_PUBLIC)
+    _udp_on = publicmode.udp_discovery_enabled(HUB_PUBLIC, HUB_LOCAL_ONLY)
     if _udp_on:
         start_udp_broadcast(SERVER_PORT, platform.node() or "PC")
     # 文件日志 (后台静默启动时无控制台, 排障依赖 server.log)
@@ -504,10 +504,10 @@ if __name__ == "__main__":
     print("  工作台同步服务器 v1.0.0")
     # M3-P5：模式相关五项（模式 / 绑定 / UDP / 回环豁免 / 受信代理）
     # 在公网模式下是**安全参数**，不打印就等于让人凭猜部署。
-    print(f"  运行模式: {'公网模式（HUB_PUBLIC=1）' if HUB_PUBLIC else '本机/局域网模式'}")
+    print(f"  运行模式: {'公网模式（HUB_PUBLIC=1）' if HUB_PUBLIC else ('仅本机（HUB_LOCAL_ONLY=1）' if HUB_LOCAL_ONLY else '本机/局域网模式')}")
     print(f"  监听地址: {HUB_HOST}:{SERVER_PORT}"
           + ("  ← 公网模式下 TLS 由隧道/反代终结" if HUB_PUBLIC else ""))
-    print(f"  UDP 广播自动发现: {'开启' if _udp_on else '已关闭（公网模式）'}")
+    print(f"  UDP 广播自动发现: {'开启' if _udp_on else '已关闭（公网/仅本机模式）'}")
     _bypass = publicmode.local_bypass_enabled()
     if _bypass:
         print("  ⚠ 回环免令牌豁免: **已开启**（HUB_LOCAL_BYPASS=1）")

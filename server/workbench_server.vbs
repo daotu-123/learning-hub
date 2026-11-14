@@ -1,5 +1,10 @@
 ' Workbench Sync Server - silent autostart (no console window)
-' Uses hermes venv pythonw (only env with working fastapi/uvicorn)
+' 完全本地模式（owner 2026-11-14 决定）：只绑 127.0.0.1、关 UDP 广播、本机免登录。
+' 路径全部相对脚本自身，仓库搬到哪都能用（以前写死 <项目根>）。
 Set WshShell = CreateObject("WScript.Shell")
-WshShell.CurrentDirectory = "<项目根>\server"
-WshShell.Run """<项目根>\server\.venv\Scripts\pythonw.exe"" main.py", 0, False
+Set fso = CreateObject("Scripting.FileSystemObject")
+base = fso.GetParentFolderName(WScript.ScriptFullName)
+WshShell.CurrentDirectory = base
+Set envProc = WshShell.Environment("PROCESS")
+envProc("HUB_LOCAL_ONLY") = "1"
+WshShell.Run """" & base & "\.venv\Scripts\pythonw.exe"" main.py", 0, False

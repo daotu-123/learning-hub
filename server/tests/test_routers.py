@@ -1,4 +1,4 @@
-﻿"""routers/ 拆分回归测试（M1b-2）。
+"""routers/ 拆分回归测试（M1b-2）。
 
 锁三件事：
 1. **注册顺序**：main.py 自己的 35 条路由必须是 EXPECTED_OWN 这个确切序列
@@ -31,12 +31,15 @@ EXPECTED_OWN = [
     ("GET", "/api/auth/me"),
     ("PUT", "/api/auth/password"),
     # static_pages
+    # 2026-11-14：尾斜杠规范化。两条方向相反，别"统一"：
+    #   /hub/ → /hub   （hub.html 里引用的是相对 server.js，落在 /hub 才解析成 /server.js）
+    #   /app  → /app/  （Vite 产物引用 ./assets/...，落在 /app/ 才解析成 /app/assets/...）
     ("GET", "/hub/"),
+    ("GET", "/app"),
     ("GET", "/app/"),
     ("GET", "/hub"),
     ("GET", "/server.js"),
     ("GET", "/hub/{path:path}"),
-    ("GET", "/app"),
     ("GET", "/app/{path:path}"),
     # tasks
     ("GET", "/api/tasks"),

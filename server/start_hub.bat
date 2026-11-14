@@ -8,7 +8,7 @@ rem  (ASCII only on purpose: CMD mangles non-ASCII batch content)
 rem ============================================================
 setlocal
 set "PORT=8637"
-set "VBS=<项目根>\server\workbench_server.vbs"
+set "VBS=%~dp0workbench_server.vbs"
 rem full paths: a bash/MSYS PATH in front of %PATH% would shadow `timeout`,
 rem and `timeout.exe` aborts when stdin is redirected -> use ping as the sleeper
 set "PING=%SystemRoot%\System32\ping.exe"

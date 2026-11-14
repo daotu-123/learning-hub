@@ -131,9 +131,25 @@ HUB_PUBLIC = _env_bool("HUB_PUBLIC", "0")
 # 都会打印它是否开启，见 main.print 横幅与 main._log_security_mode。
 HUB_LOCAL_BYPASS = _env_bool("HUB_LOCAL_BYPASS", "0")
 
-# 公网模式下 HUB_HOST 的缺省值。显式设了 HUB_HOST 仍然优先——
-# 有的人确实要让服务同时对内网可达（比如手机在家时直连）。
-HUB_HOST = _env("HUB_HOST", "127.0.0.1" if HUB_PUBLIC else "0.0.0.0")
+# ---------------------------------------------------------------- 本地模式（2026-11-14 owner 决定）
+# `HUB_LOCAL_ONLY=1`：只用本机，不联网、不给手机用。
+#   · 监听缺省收成 127.0.0.1（同局域网的其它设备也连不上）
+#   · 关闭 UDP 自动发现广播（手机 App 找不到这台机器，也就不会误连）
+#   · **回环豁免保持开启**：本机浏览器直接可用，不需要登录
+#   · 不触发公网模式的数据目录硬闸（本机跑不需要那套纪律）
+# 与 HUB_PUBLIC 同时设置时，HUB_PUBLIC 优先（公网更严格，宁可绑死也不放开）。
+HUB_LOCAL_ONLY = _env_bool("HUB_LOCAL_ONLY", "0")
+
+
+def _default_host() -> str:
+    """监听地址缺省值：公网/本地模式都只绑回环，其余（局域网）绑全网卡。"""
+    if HUB_PUBLIC or HUB_LOCAL_ONLY:
+        return "127.0.0.1"
+    return "0.0.0.0"
+
+
+# 显式设了 HUB_HOST 仍然优先——那是用户明确意图。
+HUB_HOST = _env("HUB_HOST", _default_host())
 
 # ---------------------------------------------------------------- 数据落点
 # 原 main.py:31 / hub/router.py:31 / hub/openmaic.py:33 / hub/writer.py:26
