@@ -43,6 +43,9 @@
 
       <!-- 七个视图常驻 DOM（.view/.active 由 CSS 控制显隐），
            保证番茄钟 DOM（#pomoDial/#pomoTask）在后台运行时仍在 -->
+      <section class="view" :class="{ active: hubState.view === 'overview' }" id="view-overview">
+        <OverviewView />
+      </section>
       <section class="view" :class="{ active: hubState.view === 'today' }" id="view-today">
         <TodayView />
       </section>
@@ -161,6 +164,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import OverviewView from './OverviewView.vue'
 import TodayView from './TodayView.vue'
 import PlansView from './PlansView.vue'
 import ReviewView from './ReviewView.vue'
@@ -189,6 +193,10 @@ const SCENE_LABELS: Record<string, string> = { rain: '雨林', snow: '雪日', c
 const sceneKeys = Object.keys(SCENE_LABELS)
 
 const NAV_ITEMS = [
+  {
+    view: 'overview', label: '概览',
+    icon: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  },
   {
     view: 'today', label: '今日',
     icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',

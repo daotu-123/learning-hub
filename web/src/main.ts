@@ -1,7 +1,8 @@
-import { createApp } from 'vue'
+﻿import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import { bootstrapAuthMode } from './auth/session'
+import './styles/tokens.css'
 import './style.css'
 
 /* Element Plus 按需在页面里局部 import，不在入口全量引入

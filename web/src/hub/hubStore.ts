@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    学习中枢状态层（TS 重写，替代原 hub.html 内联脚本）
    ============================================================ */
 import { reactive, readonly, ref } from 'vue'
@@ -23,7 +23,7 @@ function relPath(p: string): string {
 
 const state = reactive({
   date: localDate(new Date()),
-  view: 'today' as string,
+  view: 'overview' as string,
   settings: null as any,
   err: '',
   loading: true,
@@ -372,6 +372,17 @@ export function obsidianFileUrl(path: string): string {
 }
 
 /* ---------------- 热力图 ---------------- */
+/** 仪表盘用：最近 N 天的每日完成数（数字形态，不是热力图等级）。 */
+export async function loadWeekSeries(days = 7): Promise<Array<{ date: string; done: number; total: number }>> {
+  const ov = await apiHub('/overview?days=' + days)
+  const data = Array.isArray(ov.data) ? ov.data : []
+  return data.map((d: any) => ({
+    date: String(d.date || ''),
+    done: Number(d.tasks_done) || 0,
+    total: Number(d.tasks_total) || 0,
+  }))
+}
+
 export async function loadHeat() {
   const ov = await apiHub('/overview?days=30')
   const data = ov.data
@@ -803,6 +814,8 @@ export function omStopPoll() { if (omTimer) { clearInterval(omTimer); omTimer = 
 
 /* ---------------- 视图切换 / 启动 ---------------- */
 const LOADERS: Record<string, () => Promise<any>> = {
+  // 概览与今日共用同一份数据（/today），少打一次请求
+  overview: loadToday,
   today: loadToday,
   plans: loadPlans,
   review: loadReview,
@@ -824,7 +837,7 @@ export async function showHubView(view: string) {
   }
   if (view === 'today') { try { await loadHeat() } catch (e) { /* noop */ } }
 }
-export const hubViews = ['today', 'plans', 'review', 'focus', 'feedback', 'library', 'classroom']
+export const hubViews = ['overview', 'today', 'plans', 'review', 'focus', 'feedback', 'library', 'classroom']
 
 export async function initHub() {
   const today = new Date()
