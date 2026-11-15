@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 /* OverviewView —— 仪表盘首页（方向 B，2026-11-15）
    设计目标：一屏回答四件事，点进去才展开。
      ① 今天要做什么（任务 + 积分）
@@ -10,7 +10,7 @@ import { computed, onMounted, ref } from 'vue'
 import DCard from '@/ui/DCard.vue'
 import DStat from '@/ui/DStat.vue'
 import {
-  hubTodayLabel, todayStatsView, reviewStatsView,
+  todayStatsView, reviewStatsView,
   focusTodayView, focusTotalView, loadToday, loadReview, loadFocus, loadWeekSeries,
   showHubView,
 } from './hubStore'
@@ -24,6 +24,21 @@ const review = computed(() => reviewStatsView())
 const focus = computed(() => focusTodayView() || { count: 0, focus_min: 0 })
 const weekMax = computed(() => Math.max(1, ...week.value.map((d) => d.done)))
 const dueCount = computed(() => Number(review.value[2]?.v || 0))
+
+/* 页头已经显示完整日期，这里只留一句问候，不再重复日期行（截图里那行是重复的）。
+   "今天有 N 件事" 用任务总数 + 复习到期数拼一句，比空标题有用。 */
+const greeting = computed(() => {
+  const h = new Date().getHours()
+  const who = h < 6 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 19 ? '下午好' : '晚上好'
+  return who + '，今天要做的都在这儿'
+})
+const summaryLine = computed(() => {
+  const total = Number(String(today.value[0]?.u || '').replace('/', '')) || 0
+  const parts: string[] = []
+  if (total) parts.push('任务 ' + total + ' 项')
+  if (dueCount.value) parts.push('复习到期 ' + dueCount.value + ' 条')
+  return parts.join(' · ')
+})
 
 function go(view: string) {
   showHubView(view).catch((e: any) => console.warn('[overview] switch failed', e))
@@ -45,8 +60,8 @@ onMounted(async () => {
 <template>
   <div class="dash">
     <div class="hello">
-      <div class="hello-line">{{ hubTodayLabel }}</div>
-      <h2>今天要做的，都在这儿</h2>
+      <h2>{{ greeting }}</h2>
+      <p v-if="summaryLine" class="hello-sub">{{ summaryLine }}</p>
     </div>
 
     <div class="grid">
@@ -96,8 +111,8 @@ onMounted(async () => {
 
 <style scoped>
 .dash { display: flex; flex-direction: column; gap: var(--sp-4); }
-.hello-line { font-size: var(--fs-xs); color: var(--c-fg-faint); letter-spacing: 0.04em; }
-.hello h2 { margin: var(--sp-1) 0 0; font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.01em; }
+.hello h2 { margin: 0; font-size: var(--fs-xl); font-weight: 650; letter-spacing: -0.02em; }
+.hello-sub { margin: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--c-fg-muted); }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
 .row { display: flex; gap: var(--sp-5); }
 .sub { margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--c-fg-faint); }

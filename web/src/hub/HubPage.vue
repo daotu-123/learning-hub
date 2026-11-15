@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="hub" :data-scene="hubScene">
     <div class="wp-layer" id="wpLayer"></div>
     <div class="bg-glow"></div>
@@ -28,7 +28,7 @@
 
       <nav class="nav">
         <button
-          v-for="n in NAV_ITEMS"
+          v-for="n in PRIMARY_NAV"
           :key="n.view"
           :class="{ active: hubState.view === n.view }"
           @click="onNav(n.view)"
@@ -36,7 +36,17 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" v-html="n.icon" />
           {{ n.label }}
         </button>
+        <button class="more-btn" :class="{ active: isMoreActive }" @click="moreOpen = !moreOpen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+          更多
+        </button>
       </nav>
+      <!-- 「更多」面板：计划/反馈/知识库/AI 课堂收进来，顶部导航不再横向滚动 -->
+      <div v-if="moreOpen" class="more-sheet">
+        <button v-for="n in SECONDARY_NAV" :key="n.view" class="more-item" @click="onNav(n.view); moreOpen = false">
+          {{ n.label }}
+        </button>
+      </div>
 
       <div v-if="hubState.err" class="err-box">⚠️ {{ hubState.err }}</div>
       <div id="loading" v-if="hubState.loading"><div class="spinner"></div>加载数据中…</div>
@@ -192,6 +202,7 @@ const router = useRouter()
 const SCENE_LABELS: Record<string, string> = { rain: '雨林', snow: '雪日', cloud: '暖云' }
 const sceneKeys = Object.keys(SCENE_LABELS)
 
+
 const NAV_ITEMS = [
   {
     view: 'overview', label: '概览',
@@ -226,6 +237,13 @@ const NAV_ITEMS = [
     icon: '<path d="M22 9L12 4 2 9l10 5 10-5z"/><path d="M6 11.5V17c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5"/>',
   },
 ]
+
+/* 顶部导航分组（2026-11-15）：
+   PRIMARY 常驻，SECONDARY 收进「更多」。原来 8 项挤一行，后三个被挤出屏幕。 */
+const PRIMARY_NAV = NAV_ITEMS.filter((n: any) => ['overview', 'today', 'review', 'focus'].includes(n.view))
+const SECONDARY_NAV = NAV_ITEMS.filter((n: any) => ['plans', 'feedback', 'library', 'classroom'].includes(n.view))
+const moreOpen = ref(false)
+const isMoreActive = computed(() => SECONDARY_NAV.some((n: any) => n.view === hubState.view))
 
 function onNav(view: string) {
   clearErr()

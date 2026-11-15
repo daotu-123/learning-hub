@@ -73,14 +73,23 @@ function goTab(key: string) {
   flex: 1;
   min-height: 0;
   position: relative;
+  /* 底部导航改为 fixed 后，内容区必须自己留出它的高度，否则最后一屏会被压住 */
+  padding-bottom: calc(var(--nav-h) + var(--safe-bottom));
 }
 .shell-body > * { height: 100%; }
 
-/* ── 底部三 Tab 导航（原三 App 的合并入口） ── */
+/* ── 底部导航：**始终钉在最底下**（2026-11-15 主人要求） ──
+   原来是 flex 里的最后一项，页面内部滚动容器一旦算错高度就会被顶走；
+   改成 fixed 后与内容滚动彻底解耦，滚动到哪它都在。 */
 .shell-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-shrink: 0;
-  background: rgba(12, 31, 25, 0.92);
+  height: var(--nav-h);
+  background: rgba(12, 31, 25, 0.94);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding-bottom: var(--safe-bottom);
   backdrop-filter: blur(16px);
