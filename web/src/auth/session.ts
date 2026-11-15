@@ -119,3 +119,44 @@ export function handleUnauthorized(): void {
   clearSession()
   if (unauthorizedHandler) unauthorizedHandler()
 }
+
+/* ================================================================
+   是否真的需要登录（2026-11-15）
+   ----------------------------------------------------------------
+   服务端对本机回环请求是免鉴权的（本机/仅本机模式都如此）。但前端守卫此前
+   只看"本地有没有会话"，于是明明不需要登录，打开页面还是被送去 /login。
+   现在改成问服务端：启动时拉一次 /api/hub/netinfo，读 `auth_required`。
+
+   默认值取 false（不要求登录）：本产品的默认形态就是"自己电脑上用"，
+   网络异常时把它当成需要登录只会把人挡在门外。
+   ================================================================ */
+const SERVER_KEY = 'hub_server'
+let authRequiredFlag = false
+
+export function setAuthRequired(v: boolean): void {
+  authRequiredFlag = v
+}
+
+export function authRequired(): boolean {
+  return authRequiredFlag
+}
+
+function serverBase(): string {
+  let v = ''
+  try { if (IS_NATIVE && window.Native && window.Native.loadPref) v = window.Native.loadPref(SERVER_KEY, '') || '' } catch (e) { /* noop */ }
+  if (!v) { try { v = localStorage.getItem(SERVER_KEY) || '' } catch (e) { /* noop */ } }
+  return String(v).trim().replace(/\/+$/, '')
+}
+
+/** 启动时探测一次：本机访问 → 不需要登录；远程访问 → 需要。失败则维持 false。 */
+export async function bootstrapAuthMode(): Promise<boolean> {
+  try {
+    const r = await fetch(serverBase() + '/api/hub/netinfo', { headers: authHeaders() })
+    if (!r.ok) return authRequiredFlag
+    const j: any = await r.json()
+    if (typeof j?.auth_required === 'boolean') {
+      authRequiredFlag = j.auth_required
+    }
+  } catch (e) { /* 离线/服务未起：保持不要求登录 */ }
+  return authRequiredFlag
+}

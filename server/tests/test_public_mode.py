@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """M3-P5：公网模式（`HUB_PUBLIC=1`）。
 
 四条规则逐条有测试，缺一不可：
@@ -458,7 +458,7 @@ def test_netinfo_public_mode_is_minimal(client, monkeypatch):
     monkeypatch.setattr(hr, "HUB_PUBLIC", True)
     body = client.get("/api/hub/netinfo").json()
     # port 保留：访问都成功了端口必然已知，不构成泄露
-    assert set(body) == {"public_mode", "port"}, body
+    # auth_required 是给前端判断"要不要弹登录页"用的，不含任何内网信息，\n    # 公网模式下恒为 True（前端据此强制登录）。\n    assert set(body) == {"public_mode", "port", "auth_required"}, body
 
 
 def test_netinfo_public_mode_does_not_call_probes(client, monkeypatch):

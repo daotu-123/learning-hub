@@ -17,7 +17,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -505,7 +505,7 @@ def find_tailscale_ip() -> Optional[str]:
 
 
 @router.get("/netinfo")
-def hub_netinfo():
+def hub_netinfo(request: Request):
     """网络信息：局域网 IP + Tailscale 远程地址（手机跨网络同步用）。
 
     **公网模式（`HUB_PUBLIC=1`）只返回最小字段**（M3-P2）。
@@ -526,10 +526,18 @@ def hub_netinfo():
     局域网内的手机）正是靠这两个字段来拼服务器地址的。
     """
     port = HUB_PORT
+    # 调用方需不需要登录：本机回环一律不需要（服务端中间件本来就豁免），
+    # 前端据此决定要不要弹登录页——**前端不该比服务端更严格**。
+    # 2026-11-15：仅本机模式下浏览器在 127.0.0.1，理应直接进，不再要求账号口令。
+    host = request.client.host if request.client else ""
+    auth_required = not (
+        host in ("127.0.0.1", "::1", "localhost") or host.startswith("127.")
+    )
     if HUB_PUBLIC:
         return {
             "public_mode": True,
             "port": port,
+            "auth_required": True,      # 公网模式始终要凭据，不因来源放松
         }
     ts = find_tailscale_ip()
     return {
@@ -538,4 +546,5 @@ def hub_netinfo():
         "tailscale_ip": ts,
         "port": port,
         "remote_url": ("http://%s:%d" % (ts, port)) if ts else "",
+        "auth_required": auth_required,
     }

@@ -1,7 +1,7 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+﻿import { createRouter, createWebHashHistory } from 'vue-router'
 import HubPage from '@/hub/HubPage.vue'
 import DeskPage from '@/desk/DeskPage.vue'
-import { hasSession, setUnauthorizedHandler } from '@/auth/session'
+import { authRequired, hasSession, setUnauthorizedHandler } from '@/auth/session'
 
 const routes = [
   { path: '/', redirect: '/hub' },
@@ -30,14 +30,17 @@ const router = createRouter({
   routes,
 })
 
-/* ---------------- M2b 会话守卫 ----------------
-   规则刻意保持"薄"：只看本地有没有会话，不在这里联网校验。
-   有效性由服务端回答——首个 401 会清会话并把你送回登录页，
-   那样就不需要任何"静默刷新令牌"的机制（服务端也没有刷新端点）。 */
+/* ---------------- 会话守卫（2026-11-15 修订） ----------------
+   规则：
+   1. 服务端说"不需要登录"（本机回环，见 /api/hub/netinfo 的 auth_required）
+      → **直接放行**，不再拦人。此前只判本地有没有会话，导致仅本机模式下
+      明明免鉴权却被挡在登录页——前端不该比服务端更严格。
+   2. 需要登录且没有会话 → 去 /login。
+   3. 已有会话却访问 /login → 直接进目标页。 */
 router.beforeEach((to) => {
+  const needLogin = authRequired()
   if (to.path === '/login') {
-    // 已有会话时访问 /login → 直接去目标页，不让人再登一次
-    if (hasSession()) {
+    if (hasSession() || !needLogin) {
       const raw = to.query.next
       const v = Array.isArray(raw) ? String(raw[0] || '') : String(raw || '')
       const target = v && v.charAt(0) === '/' && v.charAt(1) !== '/' && v.indexOf('\\') < 0 && !/^\/login/.test(v) ? v : '/hub'
@@ -45,7 +48,7 @@ router.beforeEach((to) => {
     }
     return true
   }
-  if (!hasSession()) {
+  if (needLogin && !hasSession()) {
     return { path: '/login', query: to.fullPath && to.fullPath !== '/' ? { next: to.fullPath } : {} }
   }
   return true
