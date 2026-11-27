@@ -2,7 +2,7 @@
   <div class="desk">
     <!-- 顶部栏 -->
     <header class="topbar">
-      <button class="back-btn" :class="{ show: s.stack.length > 0 }" @click="goBack()" aria-label="返回">
+      <button class="back-btn show" @click="goBackOrHub()" aria-label="返回">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <div class="topbar-title">{{ PAGE_TITLES[s.page] || s.page }}</div>
@@ -36,6 +36,7 @@
 
 <script setup lang="ts">
 import { computed, markRaw, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import './desk.css'
 import {
   PAGE_TITLES, TABS, deskState as s, toastState as toast,
@@ -95,6 +96,14 @@ function onTouchEnd(e: TouchEvent) {
 function goBackApp(): string {
   if (s.stack.length > 0) { goBack(); return 'ok' }
   return 'none'
+}
+
+/* 左上角返回：栈里有页就退一层，退到底就回学习中枢
+   （工作台已不占底部标签，必须留一条明确回中枢的路） */
+const router = useRouter()
+function goBackOrHub() {
+  if (s.stack.length > 0) goBack()
+  else router.push('/hub')
 }
 
 onMounted(() => {

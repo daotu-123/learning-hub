@@ -10,50 +10,55 @@
    ============================================================ */
 
 :root {
-  /* 品牌与语义色 */
-  --c-bg: #0b1a15;
-  --c-bg-soft: #10241c;
-  --c-surface: rgba(255, 255, 255, 0.055);
-  --c-surface-strong: rgba(255, 255, 255, 0.09);
-  --c-border: rgba(255, 255, 255, 0.10);
-  --c-border-strong: rgba(255, 255, 255, 0.18);
+  /* 全站字号/间距统一缩放旋钮（2026-11-26 主人要求「字体放大、版面扩大」）：
+     只改这一个数字，三份 CSS 里 169 处 font-size 与下面 --fs-* 和 --sp-* 一起跟着变。 */
+  --ui-scale: 1.14;
+  /* 品牌与语义色 —— 2026-11-15 全站统一为浅色绿（护眼）
+     主色 #3f9160 配白字；底色 #e9f2e3 是低饱和豆绿，长时间看不刺眼。 */
+  --c-bg: #e9f2e3;
+  --c-bg-soft: #f6faf2;
+  --c-surface: rgba(255, 255, 255, 0.78);
+  --c-surface-strong: #ffffff;
+  --c-border: rgba(37, 74, 50, 0.10);
+  --c-border-strong: rgba(37, 74, 50, 0.20);
 
-  --c-fg: #eef6f1;
-  --c-fg-muted: #9fb8ad;
-  --c-fg-faint: #6f8a80;
+  --c-fg: #1e3a29;
+  --c-fg-muted: #5d7a68;
+  --c-fg-faint: #87a294;
 
-  --c-primary: #d7ef83;
-  --c-primary-fg: #08170f;
-  --c-accent: #60a5fa;
+  --c-primary: #3f9160;
+  --c-primary-fg: #ffffff;
+  --c-primary-weak: #dfeee1;
+  --c-accent: #6bb98a;
 
-  --c-red: #ff8f8f;
-  --c-amber: #f0c46a;
-  --c-green: #86d98d;
+  --c-red: #c0553f;
+  --c-amber: #a9761c;
+  --c-green: #2f7a52;
 
   /* 间距（4 的倍数，避免 5px/7px 这种） */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 24px;
-  --sp-6: 32px;
-  --sp-7: 48px;
+  --sp-1: calc(4.5px * var(--ui-scale));
+  --sp-2: calc(9px * var(--ui-scale));
+  --sp-3: calc(13px * var(--ui-scale));
+  --sp-4: calc(18px * var(--ui-scale));
+  --sp-5: calc(27px * var(--ui-scale));
+  --sp-6: calc(36px * var(--ui-scale));
+  --sp-7: calc(54px * var(--ui-scale));
 
   /* 字阶 */
-  --fs-xs: 11px;
-  --fs-sm: 13px;
-  --fs-md: 15px;
-  --fs-lg: 20px;
-  --fs-xl: 28px;
-  --fs-2xl: 40px;
+  --fs-xs: calc(11px * var(--ui-scale));
+  --fs-sm: calc(13px * var(--ui-scale));
+  --fs-md: calc(15px * var(--ui-scale));
+  --fs-lg: calc(20px * var(--ui-scale));
+  --fs-xl: calc(28px * var(--ui-scale));
+  --fs-2xl: calc(40px * var(--ui-scale));
 
   /* 圆角 / 阴影 */
   --r-sm: 8px;
   --r-md: 14px;
   --r-lg: 20px;
   --r-full: 999px;
-  --shadow-1: 0 2px 10px rgba(0, 0, 0, 0.22);
-  --shadow-2: 0 10px 28px rgba(0, 0, 0, 0.30);
+  --shadow-1: 0 2px 10px rgba(37, 74, 50, 0.08);
+  --shadow-2: 0 10px 28px rgba(37, 74, 50, 0.14);
 
   /* 动效 */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -69,17 +74,17 @@
 /* 浅色主题：同一个变量名，换一套值。由 .theme-light 挂在根节点上启用，
    目前只用于「工作台」等浅底页面，后续可整体切换。 */
 .theme-light {
-  --c-bg: #f4f7f9;
-  --c-bg-soft: #ffffff;
-  --c-surface: rgba(15, 35, 45, 0.04);
-  --c-surface-strong: rgba(15, 35, 45, 0.07);
-  --c-border: rgba(15, 35, 45, 0.10);
-  --c-border-strong: rgba(15, 35, 45, 0.18);
-  --c-fg: #16232b;
-  --c-fg-muted: #5b7079;
-  --c-fg-faint: #8aa0a8;
-  --c-primary: #1f6f8b;
+  --c-bg: #e9f2e3;
+  --c-bg-soft: #f6faf2;
+  --c-surface: rgba(37, 74, 50, 0.05);
+  --c-surface-strong: rgba(37, 74, 50, 0.09);
+  --c-border: rgba(37, 74, 50, 0.10);
+  --c-border-strong: rgba(37, 74, 50, 0.20);
+  --c-fg: #1e3a29;
+  --c-fg-muted: #5d7a68;
+  --c-fg-faint: #87a294;
+  --c-primary: #3f9160;
   --c-primary-fg: #ffffff;
-  --shadow-1: 0 2px 8px rgba(15, 35, 45, 0.08);
-  --shadow-2: 0 12px 28px rgba(15, 35, 45, 0.12);
+  --shadow-1: 0 2px 8px rgba(37, 74, 50, 0.08);
+  --shadow-2: 0 12px 28px rgba(37, 74, 50, 0.14);
 }

@@ -3,8 +3,8 @@
 html, body { height: 100%; }
 body {
   font-family: -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
-  font-size: 15px;
-  background: #0c1f19;
+  font-size:calc(15px * var(--ui-scale, 1));
+  background: #e9f2e3;
   overscroll-behavior: none;
 }
 #app { height: 100%; }

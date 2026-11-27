@@ -31,14 +31,14 @@
           </div>
           <div class="focus-val">{{ s.focusPomo }}</div>
         </div>
-        <div class="focus-item" @click="goTab('health')">
+        <div class="focus-item" @click="pushPage('health')">
           <div class="focus-label">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             睡眠
           </div>
           <div class="focus-val">{{ s.focusSleep }}</div>
         </div>
-        <div class="focus-item" @click="goTab('health')">
+        <div class="focus-item" @click="pushPage('health')">
           <div class="focus-label">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h12v12H6z"/><path d="M9 9h6v6H9z"/></svg>
             运动
@@ -72,7 +72,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
         <span>专注</span>
       </button>
-      <button class="quick-item" @click="goTab('health')">
+      <button class="quick-item" @click="pushPage('health')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
         <span>健康</span>
       </button>

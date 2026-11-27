@@ -97,7 +97,9 @@ export const PAGE_TITLES: Record<string, string> = {
   overview: '概览', diary: '日记', pomodoro: '专注', health: '健康',
   fav: '收藏', ai: 'AI 助手', photos: '照片', settings: '设置',
 }
-export const TABS = ['overview', 'diary', 'pomodoro', 'health', 'fav', 'ai']
+/* 底部标签（2026-11-15）：健康页从底栏摘掉，降级成二级页（从「概览」的睡眠/运动进），
+   底栏剩 5 个，窄屏不再挤。 */
+export const TABS = ['overview', 'diary', 'pomodoro', 'fav', 'ai']
 
 const state = reactive({
   server: '',

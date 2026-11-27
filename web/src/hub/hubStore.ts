@@ -1,9 +1,10 @@
-﻿/* ============================================================
+/* ============================================================
    学习中枢状态层（TS 重写，替代原 hub.html 内联脚本）
    ============================================================ */
 import { reactive, readonly, ref } from 'vue'
 import { api, IS_APP, setServer as saveServerAddr, getServer } from '@/api/server'
 import { authHeaders, handleUnauthorized } from '@/auth/session'
+import { showFloatTimer, hideFloatTimer } from '@/ui/floatState'
 
 /* ---------------- 基础 ---------------- */
 export function localDate(d: Date): string {
@@ -53,16 +54,19 @@ const SLOGANS: Record<string, string> = {
   snow: '在雪落中入定，让每一段专注都安静而坚定。',
   cloud: '在暖云里呼吸，让每一段专注都松弛而专注。',
 }
+/* 内置壁纸：2026-11-15 起全部改成浅绿/米绿的低饱和渐变
+   （原来是一套深色渐变，浅色主题下会把页面压回黑底）。
+   键名不变，老设置里存的 key 照样能用。 */
 const WP_GRADIENTS: Record<string, string> = {
-  none: 'linear-gradient(160deg,#0c1f19 0%,#16291f 100%)',
-  rain: 'linear-gradient(160deg,#0c1f19 0%,#12331f 45%,#0a1f16 100%)',
-  snow: 'linear-gradient(160deg,#1b2430 0%,#2a3a4e 50%,#141c26 100%)',
-  cloud: 'linear-gradient(160deg,#141414 0%,#2b2621 50%,#111 100%)',
-  forest: 'linear-gradient(135deg,#0d1f14 0%,#1d4d2b 40%,#0a2a14 70%,#081f10 100%)',
-  aurora: 'linear-gradient(135deg,#0c1f2e 0%,#1e3a5f 35%,#3b2f63 60%,#0f1f2e 100%)',
-  dusk: 'linear-gradient(135deg,#1a1424 0%,#4a2a1e 45%,#7a3b1e 75%,#140d0a 100%)',
+  none: 'linear-gradient(160deg,#eaf3e4 0%,#dfeee0 100%)',
+  rain: 'linear-gradient(160deg,#ecf4e6 0%,#dcecd8 45%,#f2f8ee 100%)',
+  snow: 'linear-gradient(160deg,#eef5f0 0%,#e1ece6 50%,#f4f9f5 100%)',
+  cloud: 'linear-gradient(160deg,#f4f4e7 0%,#e9ecda 50%,#f8f8ef 100%)',
+  forest: 'linear-gradient(135deg,#e7f2e1 0%,#d5e8d3 40%,#eaf4e5 70%,#f3f9ef 100%)',
+  aurora: 'linear-gradient(135deg,#e8f1ec 0%,#dcebe7 35%,#e6eef2 60%,#f1f7f3 100%)',
+  dusk: 'linear-gradient(135deg,#f6f0e2 0%,#eae4d3 45%,#f1ebde 75%,#f9f7f0 100%)',
 }
-export const ACCENT_PRESETS = ['#d7ef83', '#60a5fa', '#c084fc', '#f472b6', '#fbbf24', '#34d399']
+export const ACCENT_PRESETS = ['#3f9160', '#2f7a52', '#4a8f7c', '#6d8f45', '#6bb98a', '#7aa05f']
 
 // 服务器地址改为「每次调用时取」，不再是模块加载时的快照：
 // 原写法 const SERVER = getServer() 会让用户改了服务器地址后仍打旧地址，直到重载页面。
@@ -196,15 +200,37 @@ function applyWallpaper() {
     layer.style.opacity = '1'
   }
 }
+/* 浅底上主色必须够深，白字才读得出来：按亮度自动挑前景色 */
+function luma(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim())
+  if (!m) return 0
+  const n = parseInt(m[1], 16)
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+}
+function readableFg(hex: string): string {
+  return luma(hex) > 0.62 ? '#14251c' : '#ffffff'
+}
+/* 变量要写到 .hub 自己身上：场景主题（雨林/雪日/暖云）在 .hub 上
+   定义了 --primary/--card/--glass，只写 :root 的话子孙元素读不到，
+   设置面板里的「强调色 / 玻璃透明度」就成了摆设。 */
+function setVar(name: string, value: string) {
+  document.documentElement.style.setProperty(name, value)
+  const hub = document.querySelector('.hub') as HTMLElement | null
+  if (hub) hub.style.setProperty(name, value)
+}
 function applyAccent() {
-  const c = (state.settings || {}).accent || '#d7ef83'
-  document.documentElement.style.setProperty('--primary', c)
-  document.documentElement.style.setProperty('--primary-fg', c === '#d7ef83' ? '#051612' : '#ffffff')
+  let c = (state.settings || {}).accent || '#3f9160'
+  // 老设置里可能存着深色主题的荧光色，浅底上白字读不出来 → 退回默认绿
+  if (luma(c) > 0.72) c = '#3f9160'
+  setVar('--primary', c)
+  setVar('--primary-fg', readableFg(c))
 }
 function applyGlass() {
   const g = (state.settings || {}).glass || 55
-  document.documentElement.style.setProperty('--card', 'rgba(255,255,255,' + (g / 100 * 0.22).toFixed(3) + ')')
-  document.documentElement.style.setProperty('--glass', 'rgba(12,31,25,' + (g / 100 * 0.85).toFixed(3) + ')')
+  // 浅色主题：卡片是透明白，玻璃面板是近乎不透明的白绿（原来是深墨绿，浅底下会发黑）
+  const a = (0.45 + g / 100 * 0.45).toFixed(3)
+  setVar('--card', 'rgba(255,255,255,' + a + ')')
+  setVar('--glass', 'rgba(252,255,249,' + a + ')')
 }
 export function applyAllCustom() {
   applyWallpaper(); applyAccent(); applyGlass()
@@ -232,7 +258,13 @@ export async function saveSettings(sloganInput: string) {
     method: 'PUT', body: JSON.stringify(body),
   })
   if (!r.ok) throw new Error(await r.text())
-  state.settings = await r.json()
+  // PUT 的响应只有存下来的那几项，**没有 builtins**（内置壁纸清单是 GET 才拼上的）。
+  // 直接替换整份 settings 会让设置页的壁纸格子里只剩「自定义壁纸」一张 → 合并回去。
+  const saved = await r.json()
+  state.settings = Object.assign({}, state.settings, saved)
+  if (!state.settings.builtins) {
+    try { state.settings = await apiHub('/settings') } catch (e) { /* noop */ }
+  }
   applyAllCustom()
   sloganText.value = state.settings.slogan || SLOGANS[sceneRef.value]
   showToast('已保存 ✓')
@@ -333,24 +365,73 @@ export async function toggleTask(index: number, done: boolean) {
   }
 }
 
-/* 复习完成：写日记标记 + 推进艾宾浩斯间隔 */
-export async function reviewDone(concept: string) {
+/* 复习完成：写日记标记 + 推进记忆强度间隔
+   2026-11-22：点了 ✓ 立刻把它从本地列表里摘掉。
+   之前是「等 reload 回来才更新」，只要 reload 慢一拍 / 请求失败 / 页面跟服务端连接掉了，
+   列表就原地不动，看着像"打勾了但不消失"。现在先摘掉、失败再放回去并明确报错。 */
+function dropReviewItem(concept: string) {
+  const same = (x: any) => x && (x.concept === concept || String(x.concept || '').startsWith(String(concept).replace(/＿+/g, '')))
+  const r: any = state.review
+  if (r && Array.isArray(r.due)) {
+    const n = r.due.length
+    r.due = r.due.filter((x: any) => !same(x))
+    const removed = n - r.due.length
+    if (removed > 0) {
+      r.due_today = Math.max(0, (r.due_today || 0) - removed)
+      if (typeof r.due_real === 'number') r.due_real = Math.max(0, r.due_real - removed)
+    }
+  }
+  const t: any = state.today
+  if (t && t.review && Array.isArray(t.review.due)) {
+    const n = t.review.due.length
+    t.review.due = t.review.due.filter((x: any) => !same(x))
+    const removed = n - t.review.due.length
+    if (removed > 0) t.review.due_today = Math.max(0, (t.review.due_today || 0) - removed)
+  }
+}
+
+export async function reviewDone(concept: string, kind?: string, correct: boolean = true) {
+  const before = JSON.parse(JSON.stringify({
+    review: state.review, today: state.today ? state.today.review : null,
+  }))
+  dropReviewItem(concept)          // 先摘掉，界面立刻有反馈
   try {
+    const body: any = { concept: concept }
+    if (kind) body.kind = kind
+    if (!correct) body.correct = false
     const j: any = await apiHub('/review-done', {
       method: 'POST',
-      body: JSON.stringify({ concept: concept }),
+      body: JSON.stringify(body),
     })
     if (j.already) {
-      showToast('这条今天已推进过')
+      showToast('这条今天已经推进过了')
+    } else if (!j.item && !j.ok) {
+      // 服务端没匹配到条目：把它放回来，别让人以为已经复习过
+      state.review = before.review
+      if (state.today && before.today) state.today.review = before.today
+      showToast('没找到这条，可能书里刚被改过 · 刷新一下')
+      return
+    } else if (!correct) {
+      showToast('已记为没记住 · 连对清零，明天再来')
     } else {
-      const nx = j.item && j.item.next_review ? (' · 下次 ' + j.item.next_review) : ''
-      showToast('复习完成 ✓' + nx)
+      const rt = j.item && j.item.retest
+      const nx = (j.item && j.item.next_review) ? (' · 下次 ' + j.item.next_review) : ''
+      const streak = (kind === 'retest' && rt) ? (' · 连对 ' + (rt.streak || 0) + '/' + (rt.target || 3)) : ''
+      showToast('复习完成 ✓' + streak + nx)
+      if (j.graduated) showToast('连续答对 ' + ((rt && rt.target) || 3) + ' 次，这条毕业了 🎉')
     }
-    if (state.view === 'today') await loadToday()
-    else if (state.view === 'review') await loadReview()
   } catch (err: any) {
-    showToast('同步失败：' + err.message)
+    // 请求失败：放回列表，并说清楚是没同步上（不是"已复习"）
+    state.review = before.review
+    if (state.today && before.today) state.today.review = before.today
+    showToast('没同步上（服务端没响应）：' + (err && err.message ? err.message : ''))
+    return
   }
+  // 再按服务端的真值刷一遍（拿准确的计数和「提前」补齐）
+  try {
+    if (state.view === 'today') await loadToday()
+    else await loadReview()
+  } catch (e) { /* 已经乐观更新过了，刷新失败不吵 */ }
 }
 
 export function todayNotesView() {
@@ -444,21 +525,56 @@ export async function loadReview() {
   return r
 }
 export function reviewStatsView() {
-  const r = state.review
+  const r: any = state.review
   if (!r) return []
+  // 2026-11-25：复习页改成 5 个独立区域后，统计也跟着分开算 ——
+  // 「就业待做」= 错题复测 + 知识点挖空；「考研·英语」= 复习单 ext 段还没打勾的。
+  const ext = r.ext_items || []
+  const extLeft = ext.filter((x: any) => !(x.ext && x.ext.done)).length
   return [
-    { v: r.total, u: '条', k: '总数', cls: '' },
+    { v: r.total, u: '条', k: '知识点总数', cls: '' },
     { v: r.active, u: '条', k: '进行中', cls: 'pri' },
-    { v: r.due_today, u: '条', k: '今日到期', cls: 'red' },
+    { v: r.due_today, u: '条', k: '就业待做', cls: 'red' },
+    { v: extLeft, u: '条', k: '考研·英语', cls: 'amber' },
     { v: r.done, u: '条', k: '已掌握', cls: 'green' },
   ]
 }
 export function revItemView(item: any) {
+  // kind：'retest' = 错题复测（账本在 hermes 的 mistake_concepts）
+  //       'kaoyan' / 'word' = 复习单 ext 段那两节（点 ✓ 只写回单子的 [x]，账本由 hermes 结算）
+  const kind = String(item.kind || '')
+  const isRetest = kind === 'retest'
+  const isExt = kind === 'kaoyan' || kind === 'word'
+  const rt = item.retest || {}
   const due = item.next_review && item.next_review <= state.date
+  // 逾期就直接说逾期几天。写「下次 2026-11-11」在今天（11-25）看来是误导。
+  const overdueDays = (item.next_review && item.next_review < state.date)
+    ? Math.max(1, Math.round((new Date(state.date + 'T00:00:00').getTime()
+        - new Date(item.next_review + 'T00:00:00').getTime()) / 86400000))
+    : 0
+  const when = item.next_review
+    ? (overdueDays ? ('逾期 <b>' + overdueDays + '</b> 天') : ('下次 <b>' + esc(item.next_review) + '</b>'))
+    : ''
+  let meta: string
+  if (isRetest) {
+    meta = '错题复测 · 连续答对 <b>' + (rt.streak || 0) + '/' + (rt.target || 3) + '</b>'
+      + (rt.streak >= (rt.target || 3) ? ' · 已毕业' : '')
+      + (when ? ' · ' + when : '')
+  } else if (kind === 'kaoyan') {
+    meta = '考研错题 · 连对满 3 次自动在错题本划掉（打勾后 30 分钟内结算）'
+  } else if (kind === 'word') {
+    meta = '英语单词 · 打勾 = 记住了（连对 3 次消除）'
+  } else {
+    meta = '第 ' + (item.reviews || 0) + ' 次复习 · 间隔 ' + (item.interval_days || 1) + ' 天 · ' + (when || '下次 <b>—</b>')
+  }
   return {
-    due,
+    // 复测条目就是"今天该复的"，不参与知识点本那套提前/今日的判定
+    due: isRetest || isExt ? true : due,
+    early: isRetest || isExt ? false : !!item.early,
+    kind,
     concept: item.concept,
-    meta: '第 ' + (item.reviews || 0) + ' 次复习 · 间隔 ' + (item.interval_days || 1) + ' 天 · 下次 <b>' + esc(item.next_review || '—') + '</b>',
+    answer: item.answer || '',   // 知识点本来的条目带答案，面板上可以点开对照
+    meta,
   }
 }
 
@@ -517,6 +633,8 @@ function pomoResumeFromStorage() {
   if (ta && saved.task) ta.value = saved.task
   state.pomo.timer = setInterval(pomoTick, 1000)
   pomoRender()
+  // 刷新页面 / 重新打开时，正在跑的专注也要能看见钟
+  showFloatTimer()
 }
 async function pomoComplete() {
   const P = state.pomo
@@ -538,6 +656,8 @@ async function pomoComplete() {
   P.total = P.minutes * 60
   P.remain = P.total
   pomoRender()
+  pushPomoState()
+  showFloatTimer()
 }
 export function pomoToggleStart() {
   const P = state.pomo
@@ -551,8 +671,13 @@ export function pomoToggleStart() {
     P.endAt = Date.now() + P.remain * 1000
     P.timer = setInterval(pomoTick, 1000)
     pomoPersist()
+    showFloatTimer()
+    // 真开始计时就把桌面小窗叫出来（关掉了也没事，下次开始再叫）；
+    // 页面里那个浮窗此时收起来，别两个钟一起跳
+    showDesktopClock().then((ok) => { if (ok) hideFloatTimer() }).catch(() => { })
   }
   pomoRender()
+  pushPomoState()
 }
 export function pomoReset() {
   const P = state.pomo
@@ -562,6 +687,7 @@ export function pomoReset() {
   P.total = P.minutes * 60
   P.remain = P.total
   pomoRender()
+  pushPomoState()
 }
 export function pomoSetMinutes(min: number) {
   const P = state.pomo
@@ -570,6 +696,107 @@ export function pomoSetMinutes(min: number) {
   P.total = P.minutes * 60
   P.remain = P.total
   pomoRender()
+  // 主人点「25 分」就要能看见小时钟
+  showFloatTimer()
+  pushPomoState()
+}
+
+/* ---------------- 悬浮时钟（2026-11-15 主人要求） ----------------
+   状态在 ui/floatState.ts（外壳要用，不能把整个 hubStore 拖进入口包）。
+   这里只做转发 + 在几个「该冒出来」的时机调一下：
+     · 选了时长 / 开始专注 / 刷新后还在跑 → 自动叫出来
+     · 点「收起」→ 本次不再自动弹（下次选时长会再弹）
+     · 设置页有总开关（默认开） */
+export {
+  floatTimerOn, floatTimerEnabled, showFloatTimer, hideFloatTimer,
+  reopenFloatTimer, setFloatTimerEnabled,
+} from '@/ui/floatState'
+
+/* ---------------- 桌面小窗（server/clock_widget.py） ----------------
+   浏览器是计时权威方：把 running/endAt 同步给本地服务，桌面小窗轮询它自己算剩余时间；
+   小窗上按了暂停/重置 → 服务里排个队 → 这边每 1.5 秒拉一次并执行。 */
+/* 每个标签页一个 sid：多开时服务端只认「正在跑」的那个，别被闲着的标签覆盖 */
+const CLOCK_SID = (() => {
+  try {
+    const k = 'hub-clock-sid'
+    let v = sessionStorage.getItem(k)
+    if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem(k, v) }
+    return v
+  } catch (e) { return 'x' + Math.random().toString(36).slice(2) }
+})()
+function clockHeaders(): Record<string, string> {
+  try { return { 'Content-Type': 'application/json', ...(authHeaders() as Record<string, string>) } }
+  catch (e) { return { 'Content-Type': 'application/json' } }
+}
+let suppressPushUntil = 0
+export function pushPomoState() {
+  // 刚照抄过小窗按钮的结果，别马上回推（否则会把自己刚对齐的状态又盖回旧值）
+  if (Date.now() < suppressPushUntil) return
+  try {
+    const P = state.pomo
+    fetch(getServer() + '/api/hub/pomo/state', {
+      method: 'POST', headers: clockHeaders(),
+      body: JSON.stringify({
+        sid: CLOCK_SID,
+        running: P.running, endAt: P.endAt, total: P.total, remain: P.remain, minutes: P.minutes, cycle: P.cycle,
+      }),
+    }).catch(() => { /* 服务没开就算了 */ })
+  } catch (e) { /* noop */ }
+}
+export function adoptPomoState(s: any) {
+  // 服务端已经算好的状态：浏览器只负责对齐（自己再 toggle 一次会翻两次、越点越乱）
+  const P = state.pomo
+  if (!s) return
+  P.minutes = s.minutes || P.minutes
+  P.total = s.total || P.total
+  if (typeof s.remain === "number" && s.remain >= 0) P.remain = s.remain
+  P.cycle = s.cycle || P.cycle
+  if (s.running) {
+    P.running = true
+    P.endAt = s.endAt || (Date.now() + P.remain * 1000)
+    if (!P.timer) P.timer = setInterval(pomoTick, 1000)
+    pomoPersist()
+  } else {
+    P.running = false
+    if (P.timer) { clearInterval(P.timer); P.timer = null }
+    try { localStorage.removeItem("hub-pomo") } catch (e) { /* noop */ }
+  }
+  pomoRender()
+  showFloatTimer()
+}
+async function pullClockAction() {
+  try {
+    const r = await fetch(getServer() + "/api/hub/pomo/state", { headers: clockHeaders() })
+    if (!r.ok) return
+    const j: any = await r.json()
+    const a = j && j.action
+    if (a === "toggle" || a === "reset") {
+      adoptPomoState(j)
+      suppressPushUntil = Date.now() + 1600
+      await fetch(getServer() + "/api/hub/pomo/action/ack", { method: "POST", headers: clockHeaders() }).catch(() => { })
+    }
+  } catch (e) { /* noop */ }
+}
+let pomoBridgeTimer: any = null
+export function startPomoBridge() {
+  if (pomoBridgeTimer) clearInterval(pomoBridgeTimer)
+  pushPomoState()
+  // 只「拉」不再「推」：
+  // 每 1.5 秒回推一次，多开一个标签就会把别人刚改的状态盖回去（小窗按暂停随即被弹回）。
+  // 现在服务端是计时的权威，浏览器只在自己**主动**点了开始/暂停/重置时才推。
+  pomoBridgeTimer = setInterval(() => { pullClockAction() }, 1500)
+}
+export async function showDesktopClock(): Promise<boolean> {
+  try {
+    const r = await fetch(getServer() + '/api/hub/clock/show', { method: 'POST', headers: clockHeaders() })
+    return r.ok
+  } catch (e) { return false }
+}
+export async function hideDesktopClock(): Promise<boolean> {
+  try {
+    const r = await fetch(getServer() + '/api/hub/clock/hide', { method: 'POST', headers: clockHeaders() })
+    return r.ok
+  } catch (e) { return false }
 }
 export function pomoVisibilityFix() {
   const P = state.pomo
@@ -822,6 +1049,8 @@ const LOADERS: Record<string, () => Promise<any>> = {
   focus: loadFocus,
   feedback: loadFeedback,
   library: loadLibrary,
+  // 设置页：进来先把 PC 上的设置读一遍（壁纸/强调色/透明度/标语）
+  settings: openSettings,
 }
 export async function showHubView(view: string) {
   state.view = view
@@ -837,9 +1066,11 @@ export async function showHubView(view: string) {
   }
   if (view === 'today') { try { await loadHeat() } catch (e) { /* noop */ } }
 }
-export const hubViews = ['overview', 'today', 'plans', 'review', 'focus', 'feedback', 'library', 'classroom']
+export const hubViews = ['overview', 'today', 'plans', 'review', 'focus', 'feedback', 'library', 'classroom', 'settings']
 
 export async function initHub() {
+  // 桌面小窗要靠浏览器同步计时状态（每 1.5 秒一次）
+  startPomoBridge()
   const today = new Date()
   const wd = ['日', '一', '二', '三', '四', '五', '六'][today.getDay()]
   todayLabel.value = today.getFullYear() + '年' + (today.getMonth() + 1) + '月' + today.getDate() + '日 · 星期' + wd

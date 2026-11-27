@@ -3,9 +3,12 @@
     <div class="card">
       <div class="card-head"><span>番茄钟</span><span class="tag" :style="{ color: running ? 'var(--primary)' : 'var(--muted)' }">{{ statusText }}</span></div>
       <div class="pomo-dial-wrap">
-        <div class="pomo-dial" id="pomoDial">
-          <div class="pomo-time">{{ timeText }}</div>
-          <div class="pomo-cycle">第 {{ hubState.pomo.cycle }} 轮</div>
+        <div class="pomo-dial-box">
+          <div class="pomo-dial" id="pomoDial"></div>
+          <div class="pomo-face">
+            <div class="pomo-time">{{ timeText }}</div>
+            <div class="pomo-cycle">第 {{ hubState.pomo.cycle }} 轮</div>
+          </div>
         </div>
         <div class="pomo-modes">
           <button
@@ -18,6 +21,7 @@
         <input v-model="pomoTask" type="text" class="text-input" id="pomoTask" placeholder="这次专注做什么？（可选）" maxlength="60">
         <div class="pomo-actions">
           <button class="btn btn-primary pomo-start" :class="{ running: running }" @click="pomoToggleStart()">{{ startText }}</button>
+          <button class="btn btn-ghost" @click="reopenFloatTimer()">悬浮时钟</button>
           <button v-if="hubState.pomo.remain < hubState.pomo.total" class="btn btn-ghost" @click="pomoReset()">重置</button>
         </div>
       </div>
@@ -53,7 +57,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   hubState, pomoToggleStart, pomoReset, pomoSetMinutes, pomoVisibilityFix,
-  focusTodayView, focusTotalView, focusChartView,
+  focusTodayView, focusTotalView, focusChartView, reopenFloatTimer,
 } from './hubStore'
 
 defineOptions({ name: 'FocusView' })

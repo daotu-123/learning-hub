@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 /* OverviewView —— 仪表盘首页（方向 B，2026-11-15）
    设计目标：一屏回答四件事，点进去才展开。
      ① 今天要做什么（任务 + 积分）
@@ -91,7 +91,9 @@ onMounted(async () => {
         <div class="bars">
           <div v-for="(d, i) in week" :key="i" class="bar-wrap" :title="d.date + ' · ' + d.done + '/' + d.total">
             <div class="bar" :style="{ height: Math.max(6, (d.done / weekMax) * 44) + 'px' }" />
-            <span class="bar-d">{{ (d.date || '').slice(5) }}</span>
+            <span class="bar-d">
+              <b class="d-full">{{ (d.date || '').slice(5) }}</b><b class="d-short">{{ (d.date || '').slice(8) }}</b>
+            </span>
           </div>
           <div v-if="!week.length" class="empty">还没有数据</div>
         </div>
@@ -123,7 +125,17 @@ onMounted(async () => {
   background: linear-gradient(180deg, var(--c-primary), color-mix(in srgb, var(--c-primary) 45%, transparent));
   transition: height var(--dur-2) var(--ease);
 }
-.bar-d { font-size: 10px; color: var(--c-fg-faint); }
+.bar-d { font-size: 10px; color: var(--c-fg-faint); white-space: nowrap; font-weight: 400; }
+.bar-d b { font-weight: 400; }
+.bar-d .d-short { display: none; }
+/* 窄屏：7 根柱子的「11-09」放不下，只显示日（09 10 11 …）；
+   全角日期留给宽屏。原来换行成「11-」+「09」两行，很难看。 */
+@media (max-width: 480px) {
+  .bars { gap: 5px; }
+  .bar-d { font-size: 10px; }
+  .bar-d .d-full { display: none; }
+  .bar-d .d-short { display: inline; }
+}
 .empty { font-size: var(--fs-xs); color: var(--c-fg-faint); }
 .entries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
 .entry {
