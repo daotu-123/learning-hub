@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Optional
 
 from . import vault_reader as vr
+from . import srs
+import config
 
 # M1a：data 目录改由 config 单一来源（原为本文件硬编码）
 from config import DATA_DIR
@@ -28,7 +30,9 @@ from config import DATA_DIR
 BACKUP_ROOT = DATA_DIR / "backups"
 MAX_BACKUPS = 30
 PLANS_JSON = DATA_DIR / "plans.json"
-REVIEW_QUEUE = Path(r"<hermes 脚本目录>\review_queue.json")
+# 2026-11-21：改成跟着 config 走。原来这条路是硬编码的 —— 用 HUB_HERMES_DIR
+# 指向临时目录做测试时，写盘仍然打到真实队列（真踩过一次）。
+REVIEW_QUEUE = Path(config.HERMES_DIR) / "review_queue.json"
 
 # 与 vault_reader.parse_checkboxes / 前端 parseTasks 同一行格式，保序号对齐
 CHECKBOX_LINE_RE = re.compile(r"^(\s*[-*]\s*\[)([ xX])(\]\s*.*)$")
@@ -131,7 +135,7 @@ def _append_review_marker(date_str: str, concept: str) -> bool:
     return True
 
 
-def _advance_review_item(concept: str, today: datetime.date) -> tuple:
+def _advance_review_item(concept: str, today: datetime.date, correct: bool = True) -> tuple:
     """推进单条复习（同 homework_sync.advance_completed_reviews 口径）。
     返回 (命中条目 dict 或 None, 今天是否已推进过)。"""
     if not REVIEW_QUEUE.exists():
@@ -149,11 +153,10 @@ def _advance_review_item(concept: str, today: datetime.date) -> tuple:
             already = True
             hit = it
             break
+        # 2026-11-21：和知识点本统一成「记忆强度」排程（srs），不再走固定阶梯
+        srs.schedule_after(it, True, today.isoformat())
         it["last_review_day"] = today.isoformat()
-        wrong = "错题" in name
-        it["interval_days"] = _next_interval(it.get("interval_days", 7), wrong)
-        it["next_review"] = (today + datetime.timedelta(days=it["interval_days"])).isoformat()
-        it["reviews"] = it.get("reviews", 0) + 1
+        it["next_review"] = srs.due_of(it)
         hit = it
         break
     if hit and not already:
@@ -163,20 +166,40 @@ def _advance_review_item(concept: str, today: datetime.date) -> tuple:
     return hit, already
 
 
-def review_done(concept: str) -> dict:
-    """复习完成：写日记标记 + 即时推进间隔（幂等，可重复点）"""
+def review_done(concept: str, correct: bool = True) -> dict:
+    """复习完成 / 没记住：写日记标记 + 即时推进间隔（幂等，可重复点）。
+
+    correct=False（界面上的 ✗ 没记住）→ 连对清零、次日再来。
+    """
     concept = (concept or "").strip()
     if not concept or len(concept) > 200:
         raise HubWriteError("复习名称不合法")
     today = datetime.date.today()
     marker_written = _append_review_marker(today.isoformat(), concept)
-    item, already = _advance_review_item(concept, today)
+    # 2026-11-21：复习体系以「知识点本」为准，命中就推进它；旧队列只作兜底
+    try:
+        from . import knowledge_reader as kr
+        if kr.available():
+            k_item, k_already = kr.advance(concept, correct=correct)
+            if k_item is not None:
+                return {
+                    "ok": True,
+                    "concept": concept,
+                    "marker_written": marker_written,
+                    "already": k_already,
+                    "item": k_item,
+                    "source": "knowledge_book",
+                }
+    except Exception:  # noqa: BLE001
+        pass
+    item, already = _advance_review_item(concept, today, correct=correct)
     return {
         "ok": True,
         "concept": concept,
         "marker_written": marker_written,
         "already": already,
         "item": item,
+        "source": "review_queue",
     }
 
 

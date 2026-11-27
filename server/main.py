@@ -480,6 +480,20 @@ def start_udp_broadcast(port: int, name: str) -> None:
 
 
 if __name__ == "__main__":
+    # 桌面悬浮小时钟模式（2026-11-15）：`main.py --clock --port=8637`
+    # 由 /api/hub/clock/show 端拉起，**必须在建目录/开端口之前就分叉**，
+    # 否则小窗进程会去抢 8637。
+    if "--clock" in sys.argv:
+        _port = SERVER_PORT
+        for _a in sys.argv:
+            if _a.startswith("--port="):
+                try:
+                    _port = int(_a.split("=", 1)[1])
+                except ValueError:
+                    pass
+        from clock_widget import run_clock
+        raise SystemExit(run_clock(_port))
+
     # M3-P5 公网模式硬闸：**必须在建任何目录、开任何端口之前**跑。
     # 放在这里而不是 _startup() 里，是因为 _startup() 是 FastAPI 的 startup
     # 事件，那时 uvicorn 已经绑好端口了——"拒绝启动"就变成了"先开门再关门"。

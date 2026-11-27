@@ -46,6 +46,8 @@ EXPECTED_MODULES = [
     "publicmode",
     "stdiosafe",
     "manage",
+    # 桌面悬浮小时钟（tkinter，2026-11-15）
+    "clock_widget",
     "dump_routes",
     # PyInstaller runtime hook：在入口脚本之前执行，改 stdout/stderr 的编码
     # 并按需 tee 到文件。它是打包链路的一环，同样必须可导入。
@@ -69,6 +71,11 @@ EXPECTED_MODULES = [
     "hub.router",
     "hub.openmaic",
     "hub.queue_reader",
+    # 复习体系 2026-11 换成「知识点本」后的读取适配层
+    "hub.knowledge_reader",
+    "hub.retest_reader",
+    "hub.extra_reader",
+    "hub.srs",
     "hub.vault_reader",
     "hub.writer",
 ]

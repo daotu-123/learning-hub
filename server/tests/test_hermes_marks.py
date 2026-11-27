@@ -1,0 +1,147 @@
+# -*- coding: utf-8 -*-
+"""hermes「总结&复习」单子的 ☑ 回写（2026-11-25）。
+
+主人在 Obsidian 里打勾打在 hermes 那份单子上（`- ☐ N. 题干：＿＿＿＿` → `☑`），
+以前中枢只认自己渲染的 `知识点复习-*.md`，等于白打。这里锁住新通道的行为。
+"""
+import json
+from pathlib import Path
+
+import pytest
+
+from hub import knowledge_reader as kr
+
+DAY = "2026-11-25"
+
+SHEET = """---
+date: 2026-11-25
+type: summary-review
+---
+
+## 📝 今日总结（主人手填）
+
+<!-- summary:start -->
+- 1、机械性能包括：硬度，强度
+<!-- summary:end -->
+
+## 🔁 今日复习
+
+<!-- review:start -->
+> **今天**：知识点挖空 3 条。
+
+### 📌 错题复测（答案写在 `：` 后面）
+
+- [ ] **【错题复测】轴承代号 00、01、02、03 各代表多大内径？**（连续答对 0/3 · 完成得 5 分）：
+
+### ✍️ 知识点挖空（就业）
+
+> 每条「：」后面的答案挖成 `＿＿＿＿`。补得出把 `☐` 改成 `☑`，写完再点开对答案。
+
+- ☑ 1. 螺栓长度确定：＿＿＿＿
+- ☐ 2. 气动系统压力一般为：＿＿＿＿
+- ☑ 3. ① 深沟球接触角为＿＿＿＿
+    ② 角接触球轴承的常用接触角为＿＿＿＿
+- ☐ 4. 焊接性能：碳含量越低越好
+
+<details><summary>👀 对答案（写完再点开）</summary>
+
+1. 被联件总厚度+平垫厚度
+2. 0.5~0.7 MPA
+3. ①0° | ②15°、25°、40°
+4. 碳含量越低越好
+
+</details>
+<!-- review:end -->
+"""
+
+BOOK = {
+    "version": 1,
+    "items": [
+        {"text": "螺栓长度确定：被联件总厚度+平垫厚度 2 倍+螺母厚+外露 2~3 螺距", "status": "open",
+         "reviews": 1, "first": "2026-11-23", "last": "2026-11-24", "due": "2026-11-25"},
+        {"text": "气动系统压力一般为：0.5~0.7 MPA", "status": "open",
+         "reviews": 1, "first": "2026-11-23", "last": "2026-11-24", "due": "2026-11-25"},
+        {"text": "深沟球接触角为：0° | 角接触球轴承的常用接触角为：15°、25°、40°", "status": "open",
+         "reviews": 1, "first": "2026-11-23", "last": "2026-11-24", "due": "2026-11-25"},
+        {"text": "焊接性能：碳含量越低越好", "status": "open",
+         "reviews": 1, "first": "2026-11-23", "last": "2026-11-24", "due": "2026-11-25"},
+    ],
+}
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    root = tmp_path / "vault" / "总结&复习" / "26年11月"
+    root.mkdir(parents=True)
+    sheet = root / (DAY + ".md")
+    sheet.write_text(SHEET, encoding="utf-8")
+    # 未来日期那份：拿去结算等于提前给分，必须被排除
+    (root / "2026-11-28.md").write_text(SHEET, encoding="utf-8")
+
+    book_path = tmp_path / "vault" / "求职" / "面经" / "知识点本.json"
+    book_path.parent.mkdir(parents=True)
+    book_path.write_text(json.dumps(BOOK, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    monkeypatch.setattr(kr, "BOOK_JSON", book_path)
+    monkeypatch.setattr(kr, "hermes_sheet_root", lambda: tmp_path / "vault" / "总结&复习")
+    return {"sheet": sheet, "book": book_path, "root": root}
+
+
+def test_sig_strips_checkbox_and_number():
+    assert kr._sig("- ☑ 1. 螺栓长度确定：＿＿＿＿") == "螺栓长度确定"
+    assert kr._sig("螺栓长度确定：被联件总厚度") == "螺栓长度确定被联"
+
+
+def test_parse_marks_reads_only_checked_rows(env):
+    marks = kr.parse_hermes_marks(env["sheet"], BOOK)
+    # 第 1 条 ☑、第 2 条 ☐、第 3 条（多段）☑、第 4 条 ☐
+    assert set(marks) == {"螺栓长度确定", "深沟球接触角为"}
+    assert all(v == "ok" for v in marks.values())
+
+
+def test_explanatory_line_does_not_count(env):
+    """说明文字里也有 `☐`/`☑`，它不以 - 开头，不能算打卡。"""
+    text = env["sheet"].read_text(encoding="utf-8")
+    assert "补得出把 `☐` 改成 `☑`" in text
+    marks = kr.parse_hermes_marks(env["sheet"], BOOK)
+    assert len(marks) == 2
+
+
+def test_future_sheets_excluded(env):
+    days = [d for d, _p in kr.hermes_sheet_files(10)]
+    assert DAY in days
+    assert "2026-11-28" not in days
+
+
+def test_apply_advances_only_checked(env):
+    res = kr.apply_sheet_marks()
+    assert res["applied"] == 2, res
+    book = json.loads(env["book"].read_text(encoding="utf-8"))
+    by = {it["text"]: it for it in book["items"]}
+    hit = by["螺栓长度确定：被联件总厚度+平垫厚度 2 倍+螺母厚+外露 2~3 螺距"]
+    miss = by["气动系统压力一般为：0.5~0.7 MPA"]
+    assert hit["reviews"] == 2 and hit["last_review"] == DAY
+    assert miss["reviews"] == 1, "没打勾的不该被推进"
+
+
+def test_apply_is_idempotent_same_day(env):
+    kr.apply_sheet_marks()
+    again = kr.apply_sheet_marks()
+    assert again["applied"] == 0
+    assert again["skipped"] >= 2
+    book = json.loads(env["book"].read_text(encoding="utf-8"))
+    hit = next(it for it in book["items"] if it["text"].startswith("螺栓长度确定"))
+    assert hit["reviews"] == 2, "同一天重跑不该再 +1"
+
+
+# ---------------------------------------------------------------- 「没记住」✗
+def test_advance_wrong_resets(env):
+    """correct=False（≡ 界面上的 ✗）→ 连对清零、下次提前，不该继续 +1。"""
+    text = "螺栓长度确定：被联件总厚度+平垫厚度 2 倍+螺母厚+外露 2~3 螺距"
+    item, already = kr.advance(text, today=DAY, correct=False)
+    assert item is not None and already is False
+    book = json.loads(env["book"].read_text(encoding="utf-8"))
+    hit = next(it for it in book["items"] if it["text"].startswith("螺栓长度确定"))
+    assert hit["last_review"] == DAY
+    assert int(hit.get("reviews", 0)) == 0, "没记住要清零"
+    assert hit["due"] and hit["due"] <= "2026-11-27", "下次应该提前，不是往后推"

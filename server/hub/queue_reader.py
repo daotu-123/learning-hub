@@ -14,6 +14,7 @@ from typing import List, Dict, Optional
 
 # M1a：hermes 账本目录改由 config 单一来源（原为本文件硬编码，与 vault_reader 两处重复）
 from config import HERMES_DIR
+from . import srs
 
 HERMES_SCRIPTS = HERMES_DIR
 
@@ -41,11 +42,14 @@ def review_queue() -> Dict:
         item = {
             "concept": it.get("concept", ""),
             "source_ref": it.get("source_ref", ""),
-            "interval_days": it.get("interval_days", 1),
-            "next_review": it.get("next_review", ""),
+            # 2026-11-21：改用记忆强度排程（和知识点本同一套 srs）
+            "interval_days": srs.interval_of(it),
+            "next_review": srs.due_of(it),
             "reviews": it.get("reviews", 0),
             "status": status,
             "added": it.get("added", ""),
+            "stability": it.get("stability"),
+            "difficulty": it.get("difficulty"),
         }
         if status == "done":
             done.append(item)

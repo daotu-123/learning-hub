@@ -172,9 +172,13 @@ def test_review_done_advances_and_marks(env):
     r = w.review_done("公差配合")
     assert r["marker_written"] is True
     assert r["already"] is False
-    assert r["item"]["interval_days"] == 15          # 错题曲线 7 → 15
-    assert r["item"]["next_review"] == (
-        env["today"] + datetime.timedelta(days=15)).isoformat()
+    # 2026-11-21 起换成「记忆强度」排程：第一次答对稳定度给 1 天，
+    # 不再走固定 7→15 阶梯，所以只锁语义：有强度、间隔 1~30、下次=今天+间隔
+    it = r["item"]
+    assert it["stability"] is not None and it["stability"] > 0
+    assert 1 <= it["interval_days"] <= 30
+    assert it["next_review"] == (
+        env["today"] + datetime.timedelta(days=it["interval_days"])).isoformat()
 
     text = p.read_text(encoding="utf-8")
     assert "复习完成：公差配合" in text
@@ -182,7 +186,7 @@ def test_review_done_advances_and_marks(env):
     again = w.review_done("公差配合")
     assert again["marker_written"] is False           # 标记幂等
     assert again["already"] is True
-    assert again["item"]["interval_days"] == 15       # 当天不重复推进
+    assert again["item"]["interval_days"] == it["interval_days"]   # 当天不重复推进
 
 
 def test_review_done_without_queue(env):

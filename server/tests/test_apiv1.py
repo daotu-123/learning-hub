@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """M1c: /api/v1 兼容别名回归测试。
 
 验收口径（对应用户给的 1~4 条），全部用「同一份 app 实例、两个 Client」真打：
@@ -254,7 +254,7 @@ def test_no_v1_routes_and_count_matches_baseline(app):
 
     rows = dump(app)
     # 73 基线 + M2a 的 4 个身份端点 + M2c-P3 的 1 个媒体签名端点
-    assert len(rows) == 80, "路由条数变化了：%d（预期 80 = 73 基线 + 4 身份端点 + 1 媒体签名 + 2 尾斜杠规范化）" % len(rows)
+    assert len(rows) == 87, "路由条数变化了：%d（预期 87 = 73 基线 + 4 身份端点 + 1 媒体签名 + 2 尾斜杠规范化 + 7 桌面小窗/专注状态）" % len(rows)
     v1_rows = [(m, p) for m, p in rows if p.startswith(API_V1)]
     assert not v1_rows, "出现了 /api/v1 路由，说明退化成了路由级别名：%r" % (v1_rows,)
 

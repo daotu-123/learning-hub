@@ -50,3 +50,6 @@ web/test-shots/
 Thumbs.db
 *.swp
 *.bak
+
+# 手工备份副本（.bak-YYYYMMDD-xxx）不入库
+*.bak-*

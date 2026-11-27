@@ -41,6 +41,8 @@ EXPECTED_OWN = [
     ("GET", "/server.js"),
     ("GET", "/hub/{path:path}"),
     ("GET", "/app/{path:path}"),
+
+
     # tasks
     ("GET", "/api/tasks"),
     ("POST", "/api/tasks/add"),
@@ -125,7 +127,7 @@ def test_total_route_count(all_routes):
 
     任何增删路由都会走到这里。如果是故意改的，请同步更新本断言与 EXPECTED_OWN。
     """
-    assert len(all_routes) == 80, (
+    assert len(all_routes) == 87, (
         f"路由条数变了: {len(all_routes)}（期望 78 = 基线 73 + M2a 的 4 个身份端点 "
         f"+ M2c-P3 的 1 个媒体签名端点）。"
         f"新增/删除路由都会走到这里，如果是故意改的，请同步更新本断言与 EXPECTED_OWN。"

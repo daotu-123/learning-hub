@@ -186,38 +186,64 @@ def deeptutor_notes(date_str: str) -> Dict:
         d = DEEPTUTOR_DIR / sub
         if not d.exists():
             return
-        items = sorted(d.glob(pat))
+        # 2026-11-23：这些目录都按月分子目录（每日反馈/26年11月/2026-11-23.md），
+        # 原来只 glob 顶层 → 「今日 DeepTutor」永远显示"暂无产出"（其实文件都在）。
+        items = sorted(d.rglob(pat))
         if items:
             out[kind] = [{"name": f.name, "path": str(f)} for f in items]
 
-    collect("每日反馈", f"{date_str}.md", "反馈")
-    collect("每日文章", f"{date_str}.md", "文章")
-    collect("每日博主", f"{date_str}.md", "博主")
+    collect("每日反馈", f"{date_str}.md", "反馈")       # 含每日文章（同一份文件里）
+    collect("每日博主盯更", f"{date_str}.md", "博主盯更")
+    collect("每日博主", f"{date_str}.md", "博主")       # 老目录名，兼容
     collect("昨日习题", f"{date_str}.md", "习题")
     return out
 
 
 def feedback_latest(n: int = 5) -> List[Dict]:
-    """最近 N 篇每日反馈（标题 + 重点速览 callout 摘要）"""
+    """最近 N 篇「每日反馈」。
+
+    2026-11-23 两个坑一起修：
+      1. 反馈文件在**按月子目录**里（每日反馈/26年11月/2026-11-23.md），原来只 glob 顶层
+         → 永远是空列表，主人点「反馈」什么都看不到（或者看到别的旧数据）。
+      2. 这个目录里还混着「每日文章」（没跑反馈生成器的那天只有文章），
+         所以必须**只认真的含「每日反馈」小节的文件**，否则会把文章当成反馈显示出来
+         （主人看到"今天的反馈"其实是 22 号的文章就是这个原因）。
+    """
     d = DEEPTUTOR_DIR / "每日反馈"
     if not d.exists():
         return []
-    files = sorted(d.glob("*.md"), reverse=True)[:n]
+    files = sorted(d.rglob("*.md"), key=lambda f: f.stem, reverse=True)
     out = []
     for f in files:
+        if len(out) >= n:
+            break
         try:
             text = f.read_text(encoding="utf-8", errors="ignore")
         except Exception:
             continue
-        # 提取 🎯 今日重点速览 callout 内容
-        m = re.search(r">\s*\[!important\][^\n]*\n(.*?)(?=\n## |\Z)", text, re.S)
+        m = re.search(r"(?m)^#{2,4}\s*[^\n]*每日反馈[^\n]*$\s*(.*?)(?=^#{2,4}\s|\Z)", text, re.S)
+        if not m:
+            continue            # 只有日报文章、没有反馈小节 → 跳过
+        body = m.group(1).strip()
         digest = ""
-        if m:
+        callout = re.search(r">\s*\[!important\][^\n]*\n(.*?)(?=\n\n|\Z)", body, re.S)
+        if callout:
             digest = "\n".join(
-                line.strip() for line in m.group(1).splitlines()
+                line.lstrip("> ").rstrip() for line in callout.group(1).splitlines()
                 if line.strip().startswith(">")
             ).strip()
-        out.append({"name": f.name, "date": f.stem, "digest": digest[:500]})
+        if not digest:
+            digest = re.sub(r"(?m)^>\s?", "", body).strip()
+        try:
+            rel = str(f.relative_to(DEEPTUTOR_DIR)).replace("\\", "/")
+        except ValueError:
+            rel = f.name
+        # 摘要按纯文本显示，去掉 markdown 星号/反引号这些噪音（$..$ 公式保留，还能看懂）
+        digest = re.sub(r"\*\*(.+?)\*\*", r"\1", digest)
+        digest = re.sub(r"`([^`]*)`", r"\1", digest)
+        out.append({"name": f.name, "date": f.stem, "digest": digest[:500], "rel": rel,
+                    # 绝对路径：前端靠它拼 obsidian:// 链接（rel 少了 DeepTutor/ 前缀，打不开）
+                    "path": str(f)})
     return out
 
 
