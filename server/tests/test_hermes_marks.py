@@ -108,7 +108,9 @@ def test_parse_marks_reads_only_checked_rows(env):
     assert "螺栓长度确定" in marks
     multi = [k for k in marks if k.startswith("深沟球接触角为")]
     assert multi, "多段题那条没被识别：%s" % list(marks)
-    assert " " in multi[0], "多段题的题干应当被空格拼起来：%r" % multi[0]
+    # `_key` 只取**第一段**题干（见 knowledge_reader._key 的注释），
+    # 这样账本原文（有 `|`）与挖空文本（没有 `|`）算出来才是同一个键。
+    assert multi[0] == "深沟球接触角为", "多段题的键应当是首段题干：%r" % multi[0]
     assert all(v == "ok" for v in marks.values())
 
 

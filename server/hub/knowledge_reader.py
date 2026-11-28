@@ -94,14 +94,23 @@ def _cloze(text: str) -> str:
 
 
 def _key(text: str) -> str:
-    """匹配用的键：冒号前的问题部分，去掉挖空符和序号前缀。
+    """匹配用的键：**第一段**的题干，去掉挖空符与序号前缀。
 
-    复习单的标题带序号（「1. 机械性能包括：＿＿＿＿」），知识点本里没有，
-    不剥掉序号就对不上（第一次就是这么漏的）。
+    只取第一段是刻意的（2026-11-28 修「点 ✅ 不消除」）：
+    `_cloze` 把多段题拼成 `A：＿＿ B：＿＿`（空格分隔、没有 `|`），
+    而账本原文是 `A：答案|B：答案`（有 `|`）。若拿「全部题干拼接」当键，
+    原文能拆两段、挖空拆不出第二段 —— 两边键必然不同，`advance()` 就找不到条目，
+    表现为点了 ✓ 毫无反应。
+
+    第一段的题干在两种形态下都一样，所以键稳定。匹配本来也只是「定位这一条」。
     """
-    q = _split_qa(text)[0].replace("＿", "").strip()
+    segs = _segments(text)
+    first = segs[0] if segs else str(text or "")
+    q, _a = _split_one(first)
+    q = q.replace("＿", "").strip()
     q = re.sub(r"^\s*[（(]?\d+[）)]?\s*[.、:：)）]?\s*", "", q)
     return q.strip()
+
 
 
 def gap_days(reviews: int) -> int:
