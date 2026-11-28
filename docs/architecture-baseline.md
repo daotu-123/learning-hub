@@ -11,6 +11,24 @@
 > `<HERMES_SCRIPTS>` / `<DEEPTUTOR_DATA>` 是占位符；实际值由各自环境变量与本机配置提供
 > （M1 起统一走 `HUB_VAULT` 等配置项，不再硬编码）。
 
+
+## 0. 数字基线（2026-11-28 复核）
+
+> 这份文档里的**行号**与**用例数**会随时间漂移。改代码前请用下面的命令重取，
+> 别拿文档里的行号当坐标 —— 按**符号名**（函数名/类名）搜索更可靠。
+
+| 项 | 值（2026-11-28） | 怎么复核 |
+|---|---|---|
+| 后端源码 | 71 个 py / 12,522 行 | `Get-ChildItem server -Recurse -Filter *.py`（排除 .venv/build） |
+| 前端源码 | 62 个文件 / 8,158 行 | `web/src/**/*.{ts,vue,css}` |
+| pytest 用例 | **568 passed, 1 skipped** | `cd server; .\.venv\Scripts\python.exe -m pytest -q` |
+| HTTP 路由 | 88 条 | `tests/test_routers.py` 的 `assert len(all_routes) == 88` |
+| `server/main.py` | 625 行 | `(Get-Content server/main.py).Count` |
+
+> **2026-11-28 评审修正**：本文档原写「36 passed」「`main.py` 1447 行」「`<项目根>`」，
+> 均已过期（真实仓库在 `<项目根>`）。已更新的部分见上表；
+> 正文里的 `main.py:NNN` 行号**不再逐条维护**，请按符号名定位。
+
 ---
 
 ## 0. 结论速览
@@ -56,7 +74,7 @@
 
 | 文件 | 行数 | 职责 |
 |---|---|---|
-| `server/main.py` | 1447 | FastAPI 实例、CORS + 鉴权 + PNA 三个中间件、工作台 `/api/*`、`/hub` 旧页、`/app` 新版 SPA 静态托管、UDP 广播自动发现、`uvicorn.run` 入口 |
+| `server/main.py` | 625 | FastAPI 实例、CORS + 鉴权 + PNA 三个中间件、工作台 `/api/*`、`/hub` 旧页、`/app` 新版 SPA 静态托管、UDP 广播自动发现、`uvicorn.run` 入口 |
 | `server/hub/router.py` | 509 | 学习中枢全部读写端点、设置/壁纸、番茄钟、**网页热更新清单（sha256）**、AI Key 存取、netinfo |
 | `server/hub/openmaic.py` | 623 | OpenMAIC 子进程生命周期、本机文档扫描索引、课堂生成任务队列 |
 | `server/hub/vault_reader.py` | 242 | 只读解析 vault：日记 checkbox/积分/进度、DeepTutor 反馈、收藏库统计 |

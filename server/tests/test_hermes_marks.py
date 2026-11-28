@@ -4,6 +4,7 @@
 主人在 Obsidian 里打勾打在 hermes 那份单子上（`- ☐ N. 题干：＿＿＿＿` → `☑`），
 以前中枢只认自己渲染的 `知识点复习-*.md`，等于白打。这里锁住新通道的行为。
 """
+import datetime
 import json
 from pathlib import Path
 
@@ -11,10 +12,15 @@ import pytest
 
 from hub import knowledge_reader as kr
 
-DAY = "2026-11-25"
+# 2026-11-28：原来这里写死 "2026-11-25"，一到 28 号就全红 ——
+# 因为测试拿 FUTURE 当「未来单子」，而 28 号成了今天，它不再是未来。
+# 日期一律按「相对今天」算，任何一天跑都成立。
+_TODAY = datetime.date.today()
+DAY = (_TODAY - datetime.timedelta(days=2)).isoformat()     # 有内容的旧单子
+FUTURE = (_TODAY + datetime.timedelta(days=3)).isoformat()  # 还没到的单子
 
 SHEET = """---
-date: 2026-11-25
+date: {DAY}
 type: summary-review
 ---
 
@@ -52,7 +58,7 @@ type: summary-review
 
 </details>
 <!-- review:end -->
-"""
+""".replace("{DAY}", DAY)
 
 BOOK = {
     "version": 1,
@@ -76,7 +82,7 @@ def env(tmp_path, monkeypatch):
     sheet = root / (DAY + ".md")
     sheet.write_text(SHEET, encoding="utf-8")
     # 未来日期那份：拿去结算等于提前给分，必须被排除
-    (root / "2026-11-28.md").write_text(SHEET, encoding="utf-8")
+    (root / (FUTURE + ".md")).write_text(SHEET, encoding="utf-8")
 
     book_path = tmp_path / "vault" / "求职" / "面经" / "知识点本.json"
     book_path.parent.mkdir(parents=True)
@@ -110,7 +116,7 @@ def test_explanatory_line_does_not_count(env):
 def test_future_sheets_excluded(env):
     days = [d for d, _p in kr.hermes_sheet_files(10)]
     assert DAY in days
-    assert "2026-11-28" not in days
+    assert FUTURE not in days
 
 
 def test_apply_advances_only_checked(env):

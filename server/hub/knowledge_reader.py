@@ -21,6 +21,7 @@
     reviews == 3 → +15 天
     reviews >= 4 → +30 天
 """
+from common import atomic_write
 import datetime
 import json
 import re
@@ -323,7 +324,7 @@ def render_sheet(day: str) -> int:
         body.append(_render_section(it, n))
     text = "\n".join(head) + ("\n".join(body) + "\n" if body else "")
     p = sheet_path(day)
-    p.write_text(text, encoding="utf-8")
+    atomic_write(p, text)
     return len(items)
 
 
@@ -375,7 +376,7 @@ def sync_sheet(day: Optional[str] = None, create: bool = True) -> Dict:
         out.append(heading)
         out.append(chunk)
     if updated:
-        p.write_text("".join(out), encoding="utf-8")
+        atomic_write(p, "".join(out))
     return {"updated": updated, "created": False, "path": str(p)}
 
 def available() -> bool:
@@ -447,8 +448,14 @@ def review_book() -> Dict:
 
 
 def _save(book: Dict) -> None:
-    BOOK_JSON.write_text(
-        json.dumps(book, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    """写主账本。
+
+    2026-11-28 评审 P1-3：原来这里是 `BOOK_JSON.write_text(...)` **直接覆盖**。
+    知识点本是全系统的主账本，写到一半崩溃会留下截断的 JSON，`_load()` 解析失败
+    返回 None，而 `available()` 仍为 True —— 页面表现为「知识点全没了」且毫无报错。
+    改走 common.atomic_write（临时文件 + fsync + os.replace）。
+    """
+    atomic_write(BOOK_JSON, json.dumps(book, ensure_ascii=False, indent=1) + "\n")
 
 
 def advance(text: str, today: Optional[str] = None, correct: bool = True) -> Tuple[Optional[Dict], bool]:

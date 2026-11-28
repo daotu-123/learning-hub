@@ -29,6 +29,7 @@
 这里一律不碰 `日记/`。
 """
 from __future__ import annotations
+from common import atomic_write
 
 import datetime
 import json
@@ -443,7 +444,7 @@ def _write_sheet(day: str, question: str, streak: int, graduated: bool) -> Dict:
         data = "\n".join(lines)
         if eol == "\r\n":
             data = data.replace("\n", "\r\n")
-        p.write_bytes(data.encode("utf-8"))
+        atomic_write(p, data.encode("utf-8"))
     return {"updated": updated, "path": str(p)}
 
 
@@ -475,4 +476,4 @@ def _render_pool_doc(pool: Dict) -> None:
                 it.get("concept", ""), it.get("graduated", ""),
                 int(it.get("times_wrong", 0) or 0)))
     L.append("")
-    POOL_DOC.write_text("\n".join(L), encoding="utf-8")
+    atomic_write(POOL_DOC, "\n".join(L))

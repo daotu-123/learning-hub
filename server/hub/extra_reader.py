@@ -31,6 +31,7 @@ from typing import Dict, List, Optional
 
 import config
 
+from . import matching
 from . import retest_reader as rr
 
 EXT_START, EXT_END = "<!-- ext:start -->", "<!-- ext:end -->"
@@ -153,10 +154,11 @@ def _ky_sig(s: str) -> str:
 
     错题本里写的是「初估轴径按扭转强度」，单子里是带公式的整句 —— 两者签名长度不同，
     所以查答案时用「互相包含」匹配（见 `_answer_of`），不要求完全相等。
+
+    2026-11-28 评审 P1-2：算法本体搬进 `hub/matching.py`，这里是薄封装 ——
+    读、写两侧从此**同一口径**（之前 answer_editor 用了另一套，导致「读得到改不到」）。
     """
-    t = tex2plain(KY_TAG.sub("", _clean(s)))
-    t = re.sub(r"[^\u4e00-\u9fa5A-Za-z0-9]", "", t)
-    return t[:KY_SIG_LEN]
+    return matching.match_key(KY_TAG.sub("", _clean(s)), plain=tex2plain)
 
 
 def _answer_of(sig: str, answers: Dict[str, str]) -> str:

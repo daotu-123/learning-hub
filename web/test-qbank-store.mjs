@@ -2,6 +2,15 @@
  *
  * 覆盖：数据加载 → 组卷/搜索 → 判分 → 进度/错题 → 备注 → 打卡 → 卡片 → 导入自定义题 → 进度备份
  */
+/* ⚠️ 这个脚本会**写**后端数据（新建计划 / 打勾 / 记单词）。
+   默认打 http://127.0.0.1:8640 —— 评审与 CI 用的独立实例，不是主人在用的 8637。
+   要针对某个实例跑，设环境变量：
+       $env:BASE_URL = "http://127.0.0.1:8637"     # 明确知道自己在写哪儿
+   2026-11-28 评审 P1-5：之前这里硬编码 8637，跑一次就在真实服务上多一条计划。
+*/
+
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8640'
+
 import { build } from 'esbuild'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'

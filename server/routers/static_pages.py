@@ -17,6 +17,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse
 
+from common import UnsafePath, safe_join
 from config import HUB_ROOT
 
 router = APIRouter(tags=["static"])
@@ -97,9 +98,10 @@ def server_js():
 @router.get("/hub/{path:path}")
 def hub_assets(path: str):
     """学习中枢静态资源（css/js）"""
-    if ".." in path or "\\" in path or ":" in path:
+    try:
+        p = safe_join(HUB_WEB, path)
+    except UnsafePath:
         raise HTTPException(status_code=400, detail="非法路径")
-    p = HUB_WEB / path
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="文件不存在")
     return FileResponse(str(p))
@@ -110,9 +112,10 @@ def app_assets(path: str):
     """SPA 静态资源（hash 路由，无需服务端回退）"""
     if not path:
         path = "index.html"          # /app/ 与 /app 都落到入口
-    if ".." in path or "\\" in path or ":" in path:
+    try:
+        p = safe_join(APP_DIST, path)
+    except UnsafePath:
         raise HTTPException(status_code=400, detail="非法路径")
-    p = APP_DIST / path
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="文件不存在")
     return FileResponse(str(p), media_type=_media_of(path))

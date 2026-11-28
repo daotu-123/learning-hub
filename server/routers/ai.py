@@ -33,7 +33,13 @@ from routers.usage import hourly_daily, usage_conn, usage_trend
 router = APIRouter(tags=["ai"])
 
 AI_ENV = Path(r"C:/Users/<user>\AppData\Local\hermes\.env")
-HOMEWORK_WEAK = Path(r"<homework vault>\AI错题本\薄弱点分析.md")
+# 2026-11-28 评审 P1-3：这里是全仓唯一一处**没有环境变量可覆盖**的部署绝对路径。
+# 改成「环境变量优先，缺省保持原值」—— 原值是真在用的（E:\obsidian 是指向
+# obsidian-main 的 junction），推算出来的新路径反而找不到文件，所以缺省不能动。
+HOMEWORK_WEAK = Path(
+    os.environ.get("HUB_HOMEWORK_WEAK")
+    or r"<homework vault>\AI错题本\薄弱点分析.md"
+)
 
 
 def _ai_key():

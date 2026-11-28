@@ -29,6 +29,7 @@ from . import queue_reader as qr
 from . import knowledge_reader as kr
 from . import retest_reader as rr
 from . import extra_reader as er
+from . import answer_editor as ae
 from . import srs
 from . import writer as wr
 
@@ -87,10 +88,13 @@ def _get_settings() -> dict:
 
 
 def _save_settings(patch: dict) -> dict:
-    s = _get_settings()
-    s.update(patch)
-    SETTINGS_JSON.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
-    return s
+    """历史入口，实现已收敛到 common.save_settings（评审 P1-4）。
+
+    原来这里有一份与 common 逐字相同的「读-合并-覆盖」，两份并发写同一个文件
+    会互相丢更新。现在只留 common 那一份（带进程内锁 + 原子写）。
+    """
+    from common import save_settings as _ss
+    return _ss(patch)
 
 
 def _hub_settings() -> dict:
@@ -476,6 +480,39 @@ def hub_feedback(n: int = Query(5, ge=1, le=20)):
 def hub_library():
     """收藏库统计"""
     return vr.library_stats()
+
+
+class AnswerIn(BaseModel):
+    kind: str                    # kb / retest / kaoyan
+    concept: str
+    answer: str = ""             # 只改答案段（题干保留）
+    full_text: str = ""          # 整条替换（多段题 / 答案里本身带冒号时用）
+
+
+@router.post("/answer")
+def hub_answer(body: AnswerIn):
+    """修正或补充一道题的答案（2026-11-27 主人要求）。
+
+    写回各自真源：知识点本 JSON / 错题池 JSON / 考研错题本 markdown，
+    写前都留备份。返回里带新的文本，前端直接替换掉手里的那份。
+    """
+    res = ae.set_answer(body.kind, body.concept,
+                        body.answer or None, body.full_text or None)
+    if not res.get("ok"):
+        reason = res.get("reason")
+        if reason == "not_found":
+            raise HTTPException(status_code=404, detail="没找到这道题")
+        if reason == "ambiguous":
+            # 2026-11-28 评审 P1-2：多条同前缀时**不许猜**。
+            # 静默挑第一条就是「改错行」——比报错难发现得多。
+            raise HTTPException(
+                status_code=409,
+                detail="题干重复，无法唯一定位；请写出更多区分度（可参考 candidates）",
+            )
+        if reason in ("empty", "unknown_kind"):
+            raise HTTPException(status_code=400, detail="参数不完整")
+        return res
+    return res
 
 
 @router.get("/state")

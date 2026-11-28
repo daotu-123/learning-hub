@@ -45,24 +45,6 @@ def env(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------- 间隔推进
-def test_next_interval_correct_curve():
-    assert w._next_interval(0) == 7
-    assert w._next_interval(7) == 15
-    assert w._next_interval(15) == 30
-    assert w._next_interval(30) == 60
-    assert w._next_interval(60) == 120          # 超过表尾翻倍
-    assert w._next_interval(120) == 240
-
-
-def test_next_interval_wrong_curve():
-    assert w._next_interval(0, wrong=True) == 1
-    assert w._next_interval(1, wrong=True) == 2
-    assert w._next_interval(2, wrong=True) == 4
-    assert w._next_interval(4, wrong=True) == 7
-    assert w._next_interval(7, wrong=True) == 15
-    assert w._next_interval(15, wrong=True) == 30
-    assert w._next_interval(30, wrong=True) == 60
-
 
 # ---------------------------------------------------------------- 日记打勾
 DIARY_TEXT = """# 今日

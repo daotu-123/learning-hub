@@ -9,6 +9,7 @@
 """
 import datetime
 import json
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -28,12 +29,21 @@ def get_settings() -> dict:
     return {}
 
 
+# settings.json 的写锁（2026-11-28 评审 P1-4）。
+# 两个写入口（这里的 save_settings、hub/router 的 _save_settings）原来是各自
+# 「读全量 → 合并 → 整文件覆盖」，并发 PUT 会丢更新；更糟的是写到一半崩溃会让
+# auth_token() 读到空 dict → **重新生成令牌** → 所有已配对的手机端 401。
+# 现在：单一实现 + 进程内锁 + 原子写。
+_SETTINGS_LOCK = threading.Lock()
+
+
 def save_settings(patch: dict) -> dict:
-    """合并写入 settings.json（浅合并，与原实现一致）。"""
-    s = get_settings()
-    s.update(patch)
-    SETTINGS_JSON.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
-    return s
+    """合并写入 settings.json（浅合并）。**唯一写入口**，线程安全、原子落盘。"""
+    with _SETTINGS_LOCK:
+        s = get_settings()
+        s.update(patch)
+        atomic_write(SETTINGS_JSON, json.dumps(s, ensure_ascii=False, indent=2))
+        return s
 
 
 # ---------------------------------------------------------------- 时间与格式化
@@ -107,3 +117,89 @@ def touch_modified(text: str) -> str:
     if re.search(r"^dateModified:.*$", text, flags=re.M):
         return re.sub(r"^dateModified:.*$", f"dateModified: {now}", text, count=1, flags=re.M)
     return text
+
+
+# ---------------------------------------------------------------- 路径安全（P0-1）
+class UnsafePath(ValueError):
+    """用户给的相对路径越界（绝对路径 / 盘符 / 穿越）。"""
+
+
+def safe_join(root, rel: str):
+    """把**用户可控的相对路径**安全地拼到 root 下，返回 `Path`。
+
+    为什么必须有它（2026-11-28 评审 P0-1）：
+        原来三处静态/媒体路由只挡了 `..`、`\\`、`:`，**没挡以 `/` 开头的路径**。
+        Windows 上 `Path(root) / "/x"` 会**丢掉 root**，直接变成当前盘符根：
+
+            Path(r"E:/…/web_dist/app") / "/agent/learning-hub/README.md"
+            -> WindowsPath('<项目根>/README.md')
+
+        而 `/app/*` 属于静态路径、不走鉴权 —— 于是同盘符下任意文件都能被
+        未授权读取（实测 `/app//agent/learning-hub/server/data/settings.json` 直接 200）。
+
+    判定顺序（先便宜后昂贵，先语法后文件系统）：
+        1. 空 / 全是分隔符      → 拒绝
+        2. 绝对路径（`/` `\\` `C:`）→ 拒绝
+        3. 任何一段是 `..` 或含 `:` → 拒绝
+        4. 解析后必须仍在 root 之内（防符号链接与 Windows 短名绕过）
+    """
+    from pathlib import Path as _P
+
+    base = _P(root).resolve()
+    raw = str(rel or "").strip()
+    if not raw:
+        raise UnsafePath("empty")
+    # 绝对路径一律拒（Windows 上 `base / "/x"` 会丢掉 base，落到当前盘符根）。
+    # 注意：这里**不能靠切段把前导斜杠吃掉** —— 那样 "/etc/passwd" 会悄悄变成
+    # "base/etc/passwd"，看着安全，但语义上已经把「绝对路径」当相对路径放行了；
+    # 一旦 base 恰好是盘符根，就变成真读。
+    if raw.startswith(("/", "\\")):
+        raise UnsafePath("absolute")
+    if len(raw) >= 2 and raw[1] == ":":          # C: / D:\ ...
+        raise UnsafePath("drive")
+    # 统一分隔符后切段；空段和 "." 直接丢掉
+    parts = [p for p in raw.replace("\\", "/").split("/") if p not in ("", ".")]
+    if not parts:
+        raise UnsafePath("empty")
+    if any(p == ".." or ":" in p for p in parts):
+        raise UnsafePath("traversal")
+    # Windows 盘符/UNC 的另一种写法：`C:\x` 会被切成 ["C:", ...] —— 上面的 `:` 已拦
+    target = base.joinpath(*parts).resolve()
+    try:
+        target.relative_to(base)
+    except ValueError:
+        raise UnsafePath("escape")
+    return target
+
+# ---------------------------------------------------------------- 原子写盘（P1-3）
+def atomic_write(path, data) -> None:
+    """先写临时文件再 `os.replace`，崩溃/断电不会留下半截文件。
+
+    `data` 可以是 `str`（UTF-8 写）或 `bytes`（原样写，给要保持 CRLF 的场合）。
+
+    为什么下沉到 common（2026-11-28 评审 P1-3）：
+        `writer.py` 顶部一直承诺「临时文件 + os.replace 原子替换」，但只覆盖了
+        它自己那几个入口；真正的主账本 `知识点本.json` 走 `knowledge_reader._save()`
+        的 `write_text` 直接覆盖 —— 写到一半崩溃，账本就成了截断的 JSON，
+        `_load()` 解析失败返回 None，页面表现为「知识点全没了」且没有任何报错。
+
+        放在 common 而不是 writer，是因为 `writer` 会 import hub 里的读取器，
+        反过来让 `knowledge_reader` import `writer` 就成环了。
+    """
+    import os as _os
+    from pathlib import Path as _P
+
+    p = _P(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    if isinstance(data, (bytes, bytearray)):
+        with open(tmp, "wb") as fh:
+            fh.write(bytes(data))
+            fh.flush()
+            _os.fsync(fh.fileno())
+    else:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
+            fh.write(str(data))
+            fh.flush()
+            _os.fsync(fh.fileno())
+    _os.replace(tmp, p)

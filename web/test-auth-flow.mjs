@@ -2,14 +2,14 @@
  *
  * 不依赖浏览器：直接对真实服务发 HTTP 请求，验证前端将要依赖的那条链路。
  * 用法：
- *   node test-auth-flow.mjs                     # 默认 http://127.0.0.1:8637
+ *   node test-auth-flow.mjs                     # 默认 http://127.0.0.1:8640（要打真机请显式设 HUB_BASE）
  *   HUB_BASE=http://192.168.1.8:8637 node test-auth-flow.mjs
  *
  * 需要服务端已建账号（HUB_ACCOUNT / HUB_PASSWORD 提供凭据，默认与 pytest 一致）。
  * 没建账号时脚本不会失败退出，而是把该步骤标成"跳过"并说明原因——
  * 服务无账号时 login 返回 503 是设计行为，不是回归。
  */
-const BASE = (process.env.HUB_BASE || 'http://127.0.0.1:8637').replace(/\/+$/, '')
+const BASE = (process.env.HUB_BASE || 'http://127.0.0.1:8640').replace(/\/+$/, '')
 const ACCOUNT = process.env.HUB_ACCOUNT || 'unit-test-owner'
 const PASSWORD = process.env.HUB_PASSWORD || 'unit-test-only-not-a-real-secret'
 

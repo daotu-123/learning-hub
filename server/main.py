@@ -205,62 +205,13 @@ async def allow_private_network(request, call_next):
 def auth_token_endpoint(request: Request):
     """把令牌交给本机（仅回环）。桌面浏览器用它显示，供手机端录入。"""
     host = request.client.host if request.client else ""
-    if not _loopback(host):
+    # 2026-11-28 评审 P0-2：这里原来判的是 `_loopback`（事实：来源是不是 127.0.0.1），
+    # 而 cloudflared / tailscale funnel **正是从 127.0.0.1 回源** —— 公网模式下
+    # 任何人先 GET 这个豁免端点拿走共享令牌，再用 X-Token 读全部数据，
+    # 完全绕过账号口令与会话体系。必须跟其他所有地方一样判「策略」（_loopback_exempt）。
+    if not _loopback_exempt(host):
         raise HTTPException(status_code=403, detail="仅本机可读取令牌")
     return {"token": auth_token()}
-
-
-@app.middleware("http")
-async def rate_limit_guard(request: Request, call_next):
-    """M2c-P1：全局令牌桶 + 上传限频。**必须在 auth_guard 之内、路由之外**。
-
-    放在 auth_guard 之后注册 → 位置更外层 → 先于鉴权执行，
-    因此**未认证的扫描流量在碰 Argon2id 之前就被挡掉**。
-    这正是限流该在的地方：爆破的每一发都要先过这一关。
-
-    三条豁免（都与安全无关，是"限流会先杀死自己"的场景）：
-        - 回环请求：本机桌面端，并发轮询不该被自己限死；
-        - OPTIONS 预检：CORS 预检不带凭据，按 IP 限会给浏览器制造随机失败；
-        - /api/auth/login：不走这里，走端点内更细的"按 (IP,账号)"退避。
-
-    返回的 429 是**新状态码**，body 沿用 errors.py 的标准形状
-    （{"error":{"code":"too_many_requests",...},"detail":...,"retry_after":N}）
-    + Retry-After 头。401 的字面量一个字没动。
-    """
-    path = request.url.path
-    if not path.startswith("/api/") and not path.startswith(MEDIA_PREFIXES):
-        return await call_next(request)
-    host = request.client.host if request.client else ""
-    if _loopback_exempt(host):
-        return await call_next(request)
-    if request.method == "OPTIONS":
-        return await call_next(request)
-
-    ip = request_client_ip(request)
-    delay = 0.0
-    if is_upload_path(path):
-        delay = LIMITER.upload_take(ip)
-    else:
-        delay = LIMITER.api_take(ip)
-    if delay > 0:
-        ra = retry_after(delay)
-        # 429 的 body 刻意用 errors.py 的**标准形状**
-        # {"error":{"code":"too_many_requests",...}}，而不是另起炉灶：
-        # 项目里所有走 HTTPException 的 429 都会被 errors.py 归一化成这个形状，
-        # 中间件若自己造一个 {"error":"rate_limited"}，前端就会同时面对两种
-        # 429 body —— 那才是真正的坑。区分 429 与 401 用 **status_code**
-        # 与 Retry-After，不靠 body。
-        # detail 字段一并给上，与 errors.py 的兼容策略保持一致。
-        return JSONResponse(
-            status_code=429,
-            content={
-                "error": {"code": "too_many_requests", "message": "请求过于频繁，请稍后再试"},
-                "detail": "请求过于频繁，请稍后再试",
-                "retry_after": ra,
-            },
-            headers={"Retry-After": str(ra)},
-        )
-    return await call_next(request)
 
 
 @app.middleware("http")
@@ -315,6 +266,59 @@ async def auth_guard(request: Request, call_next):
 # 401 / 429 / 404 也都带着这几个头，而不是只有 200 才带。
 # （若注册在 auth_guard 之前，鉴权失败会直接短路返回，浏览器就看不到 nosniff。）
 from security_headers import ALWAYS_HEADERS, CSP_HEADER, should_send_csp
+
+
+@app.middleware("http")
+async def rate_limit_guard(request: Request, call_next):
+    """M2c-P1：全局令牌桶 + 上传限频。**必须在 auth_guard 之内、路由之外**。
+
+    放在 auth_guard 之后注册 → 位置更外层 → 先于鉴权执行，
+    因此**未认证的扫描流量在碰 Argon2id 之前就被挡掉**。
+    这正是限流该在的地方：爆破的每一发都要先过这一关。
+
+    三条豁免（都与安全无关，是"限流会先杀死自己"的场景）：
+        - 回环请求：本机桌面端，并发轮询不该被自己限死；
+        - OPTIONS 预检：CORS 预检不带凭据，按 IP 限会给浏览器制造随机失败；
+        - /api/auth/login：不走这里，走端点内更细的"按 (IP,账号)"退避。
+
+    返回的 429 是**新状态码**，body 沿用 errors.py 的标准形状
+    （{"error":{"code":"too_many_requests",...},"detail":...,"retry_after":N}）
+    + Retry-After 头。401 的字面量一个字没动。
+    """
+    path = request.url.path
+    if not path.startswith("/api/") and not path.startswith(MEDIA_PREFIXES):
+        return await call_next(request)
+    host = request.client.host if request.client else ""
+    if _loopback_exempt(host):
+        return await call_next(request)
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
+    ip = request_client_ip(request)
+    delay = 0.0
+    if is_upload_path(path):
+        delay = LIMITER.upload_take(ip)
+    else:
+        delay = LIMITER.api_take(ip)
+    if delay > 0:
+        ra = retry_after(delay)
+        # 429 的 body 刻意用 errors.py 的**标准形状**
+        # {"error":{"code":"too_many_requests",...}}，而不是另起炉灶：
+        # 项目里所有走 HTTPException 的 429 都会被 errors.py 归一化成这个形状，
+        # 中间件若自己造一个 {"error":"rate_limited"}，前端就会同时面对两种
+        # 429 body —— 那才是真正的坑。区分 429 与 401 用 **status_code**
+        # 与 Retry-After，不靠 body。
+        # detail 字段一并给上，与 errors.py 的兼容策略保持一致。
+        return JSONResponse(
+            status_code=429,
+            content={
+                "error": {"code": "too_many_requests", "message": "请求过于频繁，请稍后再试"},
+                "detail": "请求过于频繁，请稍后再试",
+                "retry_after": ra,
+            },
+            headers={"Retry-After": str(ra)},
+        )
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -493,6 +497,23 @@ if __name__ == "__main__":
                     pass
         from clock_widget import run_clock
         raise SystemExit(run_clock(_port))
+
+    # 桌面 App 模式（2026-11-27）：`--app` = 一个窗口 + 后台服务，不再需要浏览器。
+    # 同样要在建目录/开端口之前分叉：窗口模式下由 deskapp 自己在**线程里**起 uvicorn，
+    # 走到下面那段就会再绑一次端口。
+    if "--app" in sys.argv:
+        _port = SERVER_PORT
+        for _a in sys.argv:
+            if _a.startswith("--port="):
+                try:
+                    _port = int(_a.split("=", 1)[1])
+                except ValueError:
+                    pass
+        # 窗口模式天然只服务本机：钉死本机模式，别顺带把 8637 暴露到局域网
+        os.environ.setdefault("HUB_LOCAL_ONLY", "1")
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        from deskapp import run as run_desktop_app
+        raise SystemExit(run_desktop_app(_port))
 
     # M3-P5 公网模式硬闸：**必须在建任何目录、开任何端口之前**跑。
     # 放在这里而不是 _startup() 里，是因为 _startup() 是 FastAPI 的 startup

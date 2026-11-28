@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from common import UnsafePath, safe_join
 from config import OBSIDIAN_VAULT
 from media_sign import MAX_TTL_SECONDS, signed
 
@@ -59,9 +60,10 @@ def _photo_path(date_str: str, name: str) -> Path:
 @router.get("/img/{path:path}")
 def vault_image(path: str):
     """通用 vault 图片服务: 日记里的 ![[路径]] 图片都能在手机上查看/下载"""
-    if ".." in path or ":" in path or "\\" in path:
+    try:
+        p = safe_join(OBSIDIAN_VAULT, path)
+    except UnsafePath:
         raise HTTPException(status_code=400, detail="非法路径")
-    p = OBSIDIAN_VAULT / path
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="文件不存在")
     if p.suffix.lower() not in IMG_EXTS:

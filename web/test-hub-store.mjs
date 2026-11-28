@@ -1,12 +1,21 @@
 /* 学习中枢 store 冒烟测试：Node + 真实后端（8637）
    运行：node test-hub-store.mjs */
+/* ⚠️ 这个脚本会**写**后端数据（新建计划 / 打勾 / 记单词）。
+   默认打 http://127.0.0.1:8640 —— 评审与 CI 用的独立实例，不是主人在用的 8637。
+   要针对某个实例跑，设环境变量：
+       $env:BASE_URL = "http://127.0.0.1:8637"     # 明确知道自己在写哪儿
+   2026-11-28 评审 P1-5：之前这里硬编码 8637，跑一次就在真实服务上多一条计划。
+*/
+
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8640'
+
 import { build } from 'esbuild'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 
 // ---- 浏览器全局对象 shim ----
 const lsStore = new Map()
-lsStore.set('hub_server', 'http://127.0.0.1:8637') // 指向后端
+lsStore.set('hub_server', `${BASE}`) // 指向后端
 globalThis.localStorage = {
   getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
   setItem: (k, v) => lsStore.set(k, String(v)),
@@ -22,7 +31,7 @@ globalThis.document = {
   addEventListener() {},
   removeEventListener() {},
 }
-globalThis.location = { hash: '', href: 'http://127.0.0.1:8639/app/' }
+globalThis.location = { hash: '', href: `${BASE}/app/` }
 globalThis.window = globalThis
 
 // ---- 打包 src/hub/hubStore.ts（@ 别名 → src/） ----

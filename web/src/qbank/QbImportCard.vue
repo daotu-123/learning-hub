@@ -67,7 +67,7 @@ async function doImportQuestions(list: any[], srcName: string) {
   const r = await api('/import_questions', { questions: list, mode: mode.value })
   if (!r) { resultHtml.value = '<span class="bad">导入失败</span>'; return }
   const parts = ['<span class="ok">新增 ' + r.added + '</span>', '覆盖 ' + r.updated, '跳过重复 ' + r.skipped]
-  let html = '<div>' + srcName + '：' + parts.join(' ｜ ') + '</div>'
+  let html = '<div>' + esc(srcName) + '：' + parts.join(' ｜ ') + '</div>'
   if (r.rejected && r.rejected.length) {
     html += '<div class="bad" style="margin-top:4px">拒绝 ' + r.rejected.length + ' 条：' +
       r.rejected.slice(0, 8).map((x: any) => esc(x.id + '（' + x.err + '）')).join('；') +

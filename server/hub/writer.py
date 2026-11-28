@@ -23,6 +23,7 @@ from typing import Optional
 from . import vault_reader as vr
 from . import srs
 import config
+from common import atomic_write
 
 # M1a：data 目录改由 config 单一来源（原为本文件硬编码）
 from config import DATA_DIR
@@ -60,9 +61,11 @@ def _backup(path: Path) -> None:
 
 
 def _atomic_write(path: Path, text: str) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    """历史入口，实现已下沉到 common.atomic_write（2026-11-28 评审 P1-3）。
+
+    留着这个名字是因为模块里多处调用；行为一致，只是多了 fsync。
+    """
+    atomic_write(path, text)
 
 
 def _read_text(path: Path) -> str:
@@ -103,14 +106,6 @@ def toggle_diary_checkbox(date_str: str, index: int, done: bool) -> dict:
 
 
 # ---------------------------------------------------------------- 复习完成
-def _next_interval(current: int, wrong: bool = False) -> int:
-    """艾宾浩斯间隔推进（与 homework_sync.next_interval 完全一致）"""
-    base = [1, 2, 4, 7, 15, 30] if wrong else [7, 15, 30, 60]
-    for v in base:
-        if current < v:
-            return v
-    return current * 2
-
 
 def _append_review_marker(date_str: str, concept: str) -> bool:
     """日记末尾追加 `- 复习完成：{concept}`（幂等），返回是否实际写入。
@@ -161,8 +156,7 @@ def _advance_review_item(concept: str, today: datetime.date, correct: bool = Tru
         break
     if hit and not already:
         _backup(REVIEW_QUEUE)
-        REVIEW_QUEUE.write_text(
-            json.dumps(q, ensure_ascii=False, indent=1), encoding="utf-8")
+        atomic_write(REVIEW_QUEUE, json.dumps(q, ensure_ascii=False, indent=1))
     return hit, already
 
 

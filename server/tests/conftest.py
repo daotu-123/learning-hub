@@ -44,3 +44,18 @@ def leaks(text, secret) -> bool:
     `assert not leaks(...)`，不会展开参数。
     """
     return secret in text
+
+# ---------------------------------------------------------------- 限流隔离（2026-11-28）
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """每个用例前清空限流桶。
+
+    评审 P1-1 修复后，`rate_limit_guard` 真正跑在鉴权**外层**（这才是它 docstring
+    一直声称的位置）。TestClient 的来源是 `testclient`（非回环），同一用例里几十次
+    请求就会撞上 429，把「401 才是预期」的断言全带红 —— 那些红不是回归，是被测
+    逻辑之外的限流副作用。测试要的是被测逻辑本身，所以逐例重置。
+    """
+    import ratelimit
+    ratelimit.LIMITER.reset()
+    yield
+    ratelimit.LIMITER.reset()
