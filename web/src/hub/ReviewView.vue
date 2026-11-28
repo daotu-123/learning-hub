@@ -25,7 +25,7 @@
         <span class="tag">{{ kbItems.length }} 条</span>
       </div>
       <div class="scroll-area" :style="{ maxHeight: '42vh' }">
-        <HubRevItem v-for="(r, i) in kbItems" :key="'k' + i" :item="r" />
+        <HubRevItem v-for="(r, i) in kbItems" :key="itemKey(r)" :item="r" @update:answer="(v: string) => (r.answer = v)" />
       </div>
       <div class="scroll-hint">按记忆强度排（间隔 3 → 7 → 15 → 30 天）· 没记住就点 ✗</div>
     </div>
@@ -40,7 +40,7 @@
           <span class="tag">{{ retestItems.length }} 条</span>
         </div>
         <div class="scroll-area" :style="{ maxHeight: '42vh' }">
-          <HubRevItem v-for="(r, i) in retestItems" :key="'r' + i" :item="r" />
+          <HubRevItem v-for="(r, i) in retestItems" :key="itemKey(r)" :item="r" @update:answer="(v: string) => (r.answer = v)" />
         </div>
         <div class="scroll-hint">答对连对 +1（满 3 次毕业）· 没记住连对清零，3 天后再来</div>
       </div>
@@ -54,7 +54,7 @@
           <span class="tag">{{ kaoyanItems.length }} 条</span>
         </div>
         <div class="scroll-area" :style="{ maxHeight: '34vh' }">
-          <HubRevItem v-for="(r, i) in kaoyanItems" :key="'y' + i" :item="r" />
+          <HubRevItem v-for="(r, i) in kaoyanItems" :key="itemKey(r)" :item="r" @update:answer="(v: string) => (r.answer = v)" />
         </div>
         <div class="scroll-hint">连对满 3 次自动在错题本划掉 · 打勾后 30 分钟内结算</div>
       </div>
@@ -65,7 +65,7 @@
           <span class="tag">{{ wordItems.length }} 个</span>
         </div>
         <div class="scroll-area" :style="{ maxHeight: '34vh' }">
-          <HubRevItem v-for="(r, i) in wordItems" :key="'w' + i" :item="r" />
+          <HubRevItem v-for="(r, i) in wordItems" :key="itemKey(r)" :item="r" @update:answer="(v: string) => (r.answer = v)" />
         </div>
         <div class="scroll-hint">连对 3 次消除 · 没记住的次日必复测</div>
       </div>
@@ -78,7 +78,7 @@
         <span class="tag">{{ activeItems.length }}</span>
       </div>
       <div class="scroll-area" :style="{ maxHeight: '30vh' }">
-        <HubRevItem v-for="(r, i) in activeItems" :key="'a' + i" :item="r" />
+        <HubRevItem v-for="(r, i) in activeItems" :key="itemKey(r)" :item="r" @update:answer="(v: string) => (r.answer = v)" />
       </div>
     </div>
   </div>
@@ -99,6 +99,13 @@ const activeItems = computed<any[]>(() => (hubState.review && hubState.review.ac
 
 // 到期清单按来源拆开（后端 `due` 里本来就把错题复测排在前面，靠 kind 分）
 const retestItems = computed<any[]>(() => due.value.filter((x: any) => x.kind === 'retest'))
+/** 列表 key：不要用数组索引。
+   删掉首条或重排时，索引 key 会让 Vue 复用错位的实例 ——
+   编辑态/展开态/草稿会串到另一道题上（2026-11-28 评审 P2-2）。 */
+function itemKey(r: any): string {
+  return String(r?.kind || '') + '|' + String(r?.concept || '').slice(0, 64)
+}
+
 const kbItems = computed<any[]>(() => due.value.filter((x: any) => x.kind !== 'retest'))
 
 // ext 段逐条（考研错题 / 英语单词），同样按 kind 拆成两张卡
@@ -110,9 +117,9 @@ const wordItems = computed<any[]>(() =>
 </script>
 
 <style scoped>
-.review { display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
+.review { display: flex; flex-direction: column; gap: var(--sp-4, 16px); }
 /* 两栏（宽屏等高；窄屏堆叠） */
-.rev-cols { display: grid; gap: var(--sp-3, 12px); grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: stretch; }
+.rev-cols { display: grid; gap: var(--sp-4, 16px); grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: stretch; }
 .rev-cols.one-col { grid-template-columns: 1fr; }
 .rev-cols.two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .rev-cols > .card { height: 100%; }
@@ -130,11 +137,7 @@ const wordItems = computed<any[]>(() =>
   -webkit-overflow-scrolling: touch;
   padding-right: 2px;
 }
-.scroll-area::-webkit-scrollbar { width: 6px; }
-.scroll-area::-webkit-scrollbar-thumb {
-  background: var(--c-border-strong, rgba(255, 255, 255, 0.2));
-  border-radius: 999px;
-}
+
 .scroll-hint {
   margin-top: var(--sp-2, 8px);
   font-size: var(--fs-xs, 11px);

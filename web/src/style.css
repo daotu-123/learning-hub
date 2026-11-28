@@ -11,8 +11,73 @@ body {
 button { font-family: inherit; }
 input, textarea, select { font-family: inherit; }
 
+/* ============================================================
+   滚动条（2026-11-27 主人：「包括那些上下移动条，看起来不是很和谐」）
+   ------------------------------------------------------------
+   改前是三套风格打架：
+     · 工作台 desk.css  → `scrollbar-width: none` 直接把条藏了（能滚但看不见位置）
+     · 中枢 hub.css     → thumb 用 rgba(255,255,255,.2)，白玻璃时代的遗留，
+                          在现在的浅绿卡片上等于隐形
+     · 题库 / 页面级    → WebView2 默认那条粗灰直角，跟界面完全不搭
+   现在统一成一套「细、圆、带留白、hover 才变明显」的绿系滚动条，
+   宽度跟着 --ui-scale 走（和全站字号同一根旋钮）。
+   ============================================================ */
+:root {
+  --sb-size: calc(10px * var(--ui-scale, 1));
+  --sb-thumb: rgba(63, 145, 96, .26);
+  --sb-thumb-hover: rgba(63, 145, 96, .48);
+}
+
+/* Firefox / 新版 Chromium 的标准属性 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb) transparent;
+}
+
+/* WebKit / WebView2（App 里走的就是这条） */
+::-webkit-scrollbar {
+  width: var(--sb-size);
+  height: var(--sb-size);
+  background: transparent;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  /* 透明 border + background-clip：视觉上比实际宽度细，两边留出呼吸空间 */
+  background: var(--sb-thumb);
+  background-clip: padding-box;
+  border: calc(3px * var(--ui-scale, 1)) solid transparent;
+  border-radius: 999px;
+  min-height: calc(28px * var(--ui-scale, 1));
+}
+::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:active { background: rgba(63, 145, 96, .62); background-clip: padding-box; }
+/* 去掉上下那对小箭头（Windows 默认有，很丑） */
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+
 /* 沉浸式安全区变量（Android 沉浸式 + 刘海屏） */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 预留滚动条占位：内容从「不溢出」变成「溢出」时，条一出现会把文字挤歪一下，
+   这是最容易被当成「不和谐」的地方。stable 让它一直占着那一窄条，不跳。 */
+html, body, #app { scrollbar-gutter: stable; }
+.scroll-area,
+.desk .content,
+.desk .ai-chat,
+.qbank .content {
+  scrollbar-gutter: stable;
+}
+
+/* 卡片内的滚动区：滚到底不再带着整页一起动（移动端最明显），
+   且滚到边缘时给一点内阴影，暗示「这里还有内容」。 */
+.scroll-area {
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
 }

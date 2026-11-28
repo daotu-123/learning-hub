@@ -3,10 +3,37 @@
     <span class="rev-badge" :class="badgeClass">{{ badgeText }}</span>
     <div class="rev-info">
       <div class="rev-concept">{{ v.concept }}</div>
-      <div v-if="v.answer" class="rev-answer">
-        <button class="rev-ans-btn" @click="showAns = !showAns">{{ showAns ? '收起答案' : '看答案' }}</button>
-        <span v-if="showAns" class="rev-ans-text">{{ v.answer }}</span>
+
+      <!-- 答案区（2026-11-27）：看 / 改 / 补 三态 -->
+      <div v-if="canEdit" class="rev-answer">
+        <template v-if="!editing">
+          <button v-if="v.answer" class="rev-ans-btn" @click="showAns = !showAns">
+            {{ showAns ? '收起答案' : '看答案' }}
+          </button>
+          <button class="rev-ans-btn rev-ans-edit-btn" @click="startEdit">
+            {{ v.answer ? '改答案' : '补答案' }}
+          </button>
+          <span v-if="showAns && v.answer" class="rev-ans-text">{{ v.answer }}</span>
+          <span v-else-if="!v.answer" class="rev-ans-empty">还没有答案</span>
+        </template>
+
+        <div v-else class="rev-ans-editor">
+          <textarea
+            ref="box"
+            v-model="draft"
+            rows="3"
+            placeholder="写答案（多空位用 | 分段，例：深沟球接触角为：0° | 角接触球轴承为：15°）"
+            @keydown.ctrl.enter.prevent="commit"
+            @keydown.esc.prevent="cancel"
+          ></textarea>
+          <div class="rev-ans-actions">
+            <button class="primary" :disabled="saving" @click="commit">{{ saving ? '保存中…' : '保存' }}</button>
+            <button @click="cancel">取消</button>
+            <span class="rev-ans-tip">Ctrl+Enter 保存 · Esc 取消</span>
+          </div>
+        </div>
       </div>
+
       <div class="rev-meta" v-html="v.meta"></div>
     </div>
     <button class="rev-miss" :title="missTitle" @click="onMiss">✗</button>
@@ -15,12 +42,49 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { revItemView, reviewDone } from './hubStore'
+import { computed, nextTick, ref } from 'vue'
+import { revItemView, reviewDone, saveAnswer } from './hubStore'
 
 const props = defineProps<{ item: any }>()
+/* 不直接改 props（评审 P2-2）：改完 emit 给父组件落回去，保持单向数据流 */
+const emit = defineEmits<{ (e: 'update:answer', value: string): void }>()
 const v = computed(() => revItemView(props.item))
 const showAns = ref(false)
+
+/* ---- 改/补答案 ---- */
+const editing = ref(false)
+const draft = ref('')
+const saving = ref(false)
+const box = ref<HTMLTextAreaElement | null>(null)
+// 单词条目没有「答案」这个概念（词本身就是题目），不给编辑入口
+const canEdit = computed(() => v.value.kind !== 'word')
+
+async function startEdit() {
+  draft.value = String(props.item.answer || '')
+  editing.value = true
+  showAns.value = true
+  await nextTick()
+  box.value?.focus()
+  box.value?.setSelectionRange(draft.value.length, draft.value.length)
+}
+function cancel() {
+  editing.value = false
+  draft.value = ''
+}
+async function commit() {
+  if (saving.value) return
+  const text = draft.value.trim()
+  if (!text) return
+  saving.value = true
+  const saved = await saveAnswer(v.value.concept, v.value.kind, text)
+  saving.value = false
+  if (saved) {
+    // 就地更新，不整页刷新（复习列表刷一遍会把人吹回顶部）
+    emit('update:answer', saved)
+    editing.value = false
+    showAns.value = true
+  }
+}
 
 const badgeText = computed(() => {
   if (v.value.kind === 'retest') return '复测'

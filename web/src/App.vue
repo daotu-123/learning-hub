@@ -117,14 +117,23 @@ function goTab(key: string) {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   padding: 7px 0 8px;
   font-size: 11px;
   cursor: pointer;
-  transition: color 0.15s;
+  /* 2026-12-01：选中态原来是硬切（只有 color .15s），切 tab 像闪一下；
+     现在颜色 + 图标一起过渡，按下再缩一点，手感就活了 */
+  transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease;
 }
-.shell-tab svg { width: 21px; height: 21px; }
+.shell-tab svg {
+  width: 21px;
+  height: 21px;
+  transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
 .shell-tab.active { color: #2f7a52; font-weight: 600; }
+.shell-tab.active svg { transform: translateY(-1px) scale(1.08); }
+.shell-tab:active { transform: scale(0.95); }
 .theme-qbank .shell-tab, .theme-desk .shell-tab { color: #6f8b79; }
 .theme-qbank .shell-tab.active, .theme-desk .shell-tab.active { color: #2f7a52; }
 </style>
