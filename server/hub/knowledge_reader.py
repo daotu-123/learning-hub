@@ -37,23 +37,60 @@ LADDER = {1: 3, 2: 7, 3: 15}
 LADDER_MAX = 30
 
 
+_SEG_SPLIT = re.compile(r"[|｜]")
+_Q_SPLIT = re.compile(r"[：:]")
+
+
+def _segments(text: str):
+    """按 `|` 拆段，丢掉空段。全半角竖线都认。"""
+    return [x for x in _SEG_SPLIT.split(str(text or "")) if x.strip()]
+
+
+def _split_one(seg: str):
+    """单段 `题干：答案` → (题干, 答案)。没有冒号则整段都是题干。"""
+    s = str(seg or "").strip()
+    m = _Q_SPLIT.search(s)
+    if not m:
+        return s, ""
+    return s[: m.start()].strip(), s[m.end():].strip()
+
+
 def _split_qa(text: str):
-    """知识点本的 text 是「问题：答案」，面板上只显示问题 + 挖空（和复习单一致）。"""
-    s = str(text or "")
-    if "：" in s:
-        q, a = s.split("：", 1)
-        return q.strip(), a.strip()
-    if ":" in s:
-        q, a = s.split(":", 1)
-        return q.strip(), a.strip()
-    return s.strip(), ""
+    """知识点本的 text 是「问题：答案」，支持 `A：答1|B：答2` 多段。
+
+    返回 `(题干, 答案)`：
+        题干 = 各段题干用**空格**连接 —— 主人定的口径：
+               `aaa：bbb|ccc：ddd` 挖空后是 `aaa：＿＿ ccc：＿＿`
+        答案 = 各段答案用 ` | ` 连接 —— 展示时能看出是两问两答
+
+    （2026-11-28 修：原来只按第一个冒号拆，多段题的第二段会被整段塞进答案，
+      题目却只挖一个空。）
+    """
+    segs = _segments(text)
+    if not segs:
+        return str(text or "").strip(), ""
+    qs, ans = [], []
+    for seg in segs:
+        q, a = _split_one(seg)
+        if q:
+            qs.append(q)
+        if a:
+            ans.append(a)
+    return " ".join(qs), " | ".join(ans)
 
 
 def _cloze(text: str) -> str:
-    q, a = _split_qa(text)
-    if not a:
-        return q
-    return q + "：＿＿＿＿"
+    """把 `题干：答案` 变成 `题干：＿＿＿＿`；**多段各自挖空**。"""
+    out = []
+    for seg in _segments(text):
+        q, a = _split_one(seg)
+        if not q:
+            continue
+        out.append(q + "：＿＿＿＿" if a else q)
+    if not out:
+        return str(text or "").strip()
+    return " ".join(out)
+
 
 
 def _key(text: str) -> str:

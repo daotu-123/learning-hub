@@ -101,7 +101,14 @@ def test_sig_strips_checkbox_and_number():
 def test_parse_marks_reads_only_checked_rows(env):
     marks = kr.parse_hermes_marks(env["sheet"], BOOK)
     # 第 1 条 ☑、第 2 条 ☐、第 3 条（多段）☑、第 4 条 ☐
-    assert set(marks) == {"螺栓长度确定", "深沟球接触角为"}
+    # 2026-11-28：`|` 现在是「一问一答结束」的分隔，`_key` 会把多段题的题干
+    # 用空格拼起来（`深沟球接触角为 角接触球轴承的常用接触角为`）。
+    # 所以这里不再写死整串，改成「命中哪两条」+「多段那条被拼起来了」。
+    assert len(marks) == 2
+    assert "螺栓长度确定" in marks
+    multi = [k for k in marks if k.startswith("深沟球接触角为")]
+    assert multi, "多段题那条没被识别：%s" % list(marks)
+    assert " " in multi[0], "多段题的题干应当被空格拼起来：%r" % multi[0]
     assert all(v == "ok" for v in marks.values())
 
 
