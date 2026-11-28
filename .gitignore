@@ -53,3 +53,6 @@ Thumbs.db
 
 # 手工备份副本（.bak-YYYYMMDD-xxx）不入库
 *.bak-*
+
+# 部署配置：里面是本机的数据目录绝对路径，不进仓库（评审 P1-3）
+exe/data-dir.txt
