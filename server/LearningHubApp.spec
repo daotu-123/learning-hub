@@ -64,6 +64,13 @@ a = Analysis(
             # 窗口后端：Windows 走 WebView2（EdgeChromium）
             'webview.platforms.edgechromium',
             'webview.platforms.winforms',
+            # 桌面小窗（`/api/hub/clock/show`）在打包版里是拿本 exe 加 `--clock`
+            # 再拉一次起来的，那条路径要用 tkinter。它在 clock_widget.py 里是
+            # **函数内延迟导入**的，PyInstaller 的静态扫描容易看漏 → 显式钉住。
+            'tkinter',
+            'tkinter.ttk',
+            'tkinter.font',
+            'clock_widget',
         ]
         + wv_hidden + pn_hidden + cl_hidden
     ),

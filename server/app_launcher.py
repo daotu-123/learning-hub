@@ -63,6 +63,17 @@ def main() -> int:
                 port = int(a.split("=", 1)[1])
             except ValueError:
                 pass
+
+    # 2026-11-28 修：桌面小窗（`/api/hub/clock/show`）在打包版里是用
+    # `sys.executable --clock` 把**自己**再拉一次起来的（见 hub/router.py 的
+    # `_clock_cmd`）。但 App 这份 exe 的入口是本文件，原来不认 `--clock` ——
+    # 于是那一下等于又开一个主窗口，主人看到的就是「点专注，弹出一个错误的软件界面」。
+    #
+    # 这里补上分叉：带了 `--clock` 就只画那个置顶小闹钟，不碰 pywebview、不抢 8637。
+    if "--clock" in sys.argv:
+        from clock_widget import run_clock
+        return run_clock(port)
+
     from deskapp import run as run_desktop_app
     return run_desktop_app(port)
 
