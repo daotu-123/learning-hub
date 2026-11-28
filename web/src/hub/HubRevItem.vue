@@ -4,7 +4,9 @@
     <div class="rev-info">
       <div class="rev-concept">{{ v.concept }}</div>
 
-      <!-- 答案区（2026-11-27）：看 / 改 / 补 三态 -->
+      <!-- 答案区（2026-11-27）：看 / 改 / 补 三态
+           2026-11-28 主人加了一条：鼠标悬停在 ✓/✗ 上时答案自动展开 ——
+           判断正误之前总得先对一眼答案，来回点「看答案」太碎。 -->
       <div v-if="canEdit" class="rev-answer">
         <template v-if="!editing">
           <button v-if="v.answer" class="rev-ans-btn" @click="showAns = !showAns">
@@ -13,7 +15,7 @@
           <button class="rev-ans-btn rev-ans-edit-btn" @click="startEdit">
             {{ v.answer ? '改答案' : '补答案' }}
           </button>
-          <span v-if="showAns && v.answer" class="rev-ans-text">{{ v.answer }}</span>
+          <span v-if="(showAns || peekAns) && v.answer" class="rev-ans-text" :class="{ 'is-peek': peekAns && !showAns }">{{ v.answer }}</span>
           <span v-else-if="!v.answer" class="rev-ans-empty">还没有答案</span>
         </template>
 
@@ -36,13 +38,13 @@
 
       <div class="rev-meta" v-html="v.meta"></div>
     </div>
-    <button class="rev-miss" :title="missTitle" @click="onMiss">✗</button>
-    <button class="rev-done" :title="doneTitle" @click="onDone">✓</button>
+    <button class="rev-miss" :title="missTitle" @click="onMiss" @mouseenter="peek(true)" @mouseleave="peek(false)" @focus="peek(true)" @blur="peek(false)">✗</button>
+    <button class="rev-done" :title="doneTitle" @click="onDone" @mouseenter="peek(true)" @mouseleave="peek(false)" @focus="peek(true)" @blur="peek(false)">✓</button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { revItemView, reviewDone, saveAnswer } from './hubStore'
 
 const props = defineProps<{ item: any }>()
@@ -50,6 +52,26 @@ const props = defineProps<{ item: any }>()
 const emit = defineEmits<{ (e: 'update:answer', value: string): void }>()
 const v = computed(() => revItemView(props.item))
 const showAns = ref(false)
+
+/* ---- 悬停窥视答案（2026-11-28 主人提的交互）----
+   鼠标停在 ✓/✗ 上就把答案摊开 —— 判断正误前本来就要对一眼答案，
+   来回点「看答案」太碎。要点：
+   · 只有**真的有答案**才展开（否则空占位更烦）；
+   · 移开延迟 400ms 再收：鼠标从 ✓ 往 ✗ 上挪的瞬间不会闪一下；
+   · 键盘 focus 也算（Tab 到按钮上能看见答案，顺带补一点可访问性）；
+   · 触屏没有 hover，靠原来的「看答案」按钮，逻辑不变。 */
+const peekAns = ref(false)
+let peekTimer: ReturnType<typeof setTimeout> | null = null
+function peek(on: boolean) {
+  if (!props.item?.answer) return
+  if (peekTimer) { clearTimeout(peekTimer); peekTimer = null }
+  if (on) {
+    peekAns.value = true
+  } else {
+    peekTimer = setTimeout(() => { peekAns.value = false; peekTimer = null }, 400)
+  }
+}
+onUnmounted(() => { if (peekTimer) clearTimeout(peekTimer) })
 
 /* ---- 改/补答案 ---- */
 const editing = ref(false)

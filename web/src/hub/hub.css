@@ -391,3 +391,20 @@
 .hub .rev-ans-actions button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
 .hub .rev-ans-actions button:disabled{opacity:.55;cursor:default}
 .hub .rev-ans-tip{font-size:calc(10.5px * var(--ui-scale, 1));color:var(--muted)}
+
+/* ────────── 悬停窥视答案（2026-11-28） ────────── */
+/* 鼠标停在 ✓/✗ 上时答案展开。给一个很轻的左侧色条 + 淡底，
+   让人一眼看出「这是临时预览，不是我把答案点开了」。 */
+.hub .rev-ans-text.is-peek{
+  border-left:calc(2px * var(--ui-scale, 1)) solid var(--primary);
+  padding-left:calc(7px * var(--ui-scale, 1));
+  background:rgba(63,145,96,.07);
+  border-radius:0 calc(6px * var(--ui-scale, 1)) calc(6px * var(--ui-scale, 1)) 0;
+  animation:hub-peek-in .12s ease-out;
+}
+@keyframes hub-peek-in{
+  from{opacity:0;transform:translateY(-2px)}
+  to{opacity:1;transform:none}
+}
+/* 悬停时按钮轻微提亮，暗示「这里有东西」 */
+.hub .rev-done:hover, .hub .rev-miss:hover{filter:brightness(1.06);}
