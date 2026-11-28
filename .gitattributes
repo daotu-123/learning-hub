@@ -1,5 +1,35 @@
-﻿# 构建产物必须按字节原样落盘：热更新清单里的 sha256 是对文件字节算的，
+# 行尾统一（2026-11-28 评审 P2-7）
+#
+# 背景：仓库里 CRLF/LF 混杂（61 个 py 是 CRLF、4 个是 LF，还有 4 个文件**内部混合**），
+# `git diff --check` 报 7554 行「trailing whitespace」——那其实是 `\r` 被当成了行尾空格，
+# 真实逻辑改动被整文件翻转淹没，评审等于白做。
+#
+# 规则：
+#   · 源码 / 文档 / 前端一律 LF（跨平台标准，GitHub 上也这么看）
+#   · Windows 脚本必须 CRLF（cmd.exe 与 wscript 对 LF 的容忍度不稳）
+#   · 构建产物按字节原样（热更新清单的 sha256 是对字节算的，转一下 APK 就校验失败）
+
+* text=auto eol=lf
+
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.vbs   text eol=crlf
+*.ps1   text eol=crlf
+
+# 构建产物必须按字节原样落盘：热更新清单里的 sha256 是对文件字节算的，
 # 任何行尾转换都会让 APK 侧校验失败、热更新静默跳过。
 server/web_dist/** -text
+
 *.png binary
 *.ico binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.db binary
+*.exe binary
+*.keystore binary
+*.jks binary
