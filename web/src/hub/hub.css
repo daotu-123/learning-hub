@@ -419,3 +419,24 @@
   border-radius:0 calc(6px * var(--ui-scale, 1)) calc(6px * var(--ui-scale, 1)) 0;
   animation:hub-peek-in .12s ease-out;
 }
+
+
+/* ────────── 右侧动作组：看答案 · ✗ · ✓（2026-11-28 晚，主人要求） ────────── */
+/* 三个判断类动作并排；题目下面只留「改答案」，不再分两处找。 */
+.hub .rev-actions{
+  flex-shrink:0;display:flex;align-items:center;
+  gap:calc(7px * var(--ui-scale, 1));
+  margin-top:calc(2px * var(--ui-scale, 1));
+}
+.hub .rev-ans-toggle{
+  border:1px solid rgba(63,145,96,.28);background:rgba(63,145,96,.06);color:var(--primary);
+  border-radius:calc(8px * var(--ui-scale, 1));cursor:pointer;
+  padding:calc(4px * var(--ui-scale, 1)) calc(9px * var(--ui-scale, 1));
+  font-family:inherit;font-size:calc(11.5px * var(--ui-scale, 1));
+  line-height:1.2;white-space:nowrap;transition:all .15s;
+}
+.hub .rev-ans-toggle:hover{background:rgba(63,145,96,.16);border-color:var(--primary)}
+.hub .rev-ans-toggle:active{transform:scale(.94)}
+/* 组里的 ✗/✓ 不再各带 margin-top（由容器统一对齐） */
+.hub .rev-actions .rev-miss,
+.hub .rev-actions .rev-done{margin-top:0}

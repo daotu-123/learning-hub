@@ -4,14 +4,13 @@
     <div class="rev-info">
       <div class="rev-concept">{{ v.concept }}</div>
 
-      <!-- 答案区（2026-11-27）：看 / 改 / 补 三态
-           2026-11-28 主人加了一条：鼠标悬停在 ✓/✗ 上时答案自动展开 ——
-           判断正误之前总得先对一眼答案，来回点「看答案」太碎。 -->
+      <!-- 答案区
+           2026-11-27：看 / 改 / 补 三态
+           2026-11-28：悬停 ✓/✗ 自动展开答案
+           2026-11-28 晚（主人）：**「看答案」挪到右边跟 ✗/✓ 凑一组**，
+           题目下面只留「改答案」—— 三个判断类动作相邻，别再分散两处。 -->
       <div v-if="canEdit" class="rev-answer">
         <template v-if="!editing">
-          <button v-if="v.answer" class="rev-ans-btn" @click="showAns = !showAns">
-            {{ showAns ? '收起答案' : '看答案' }}
-          </button>
           <button class="rev-ans-btn rev-ans-edit-btn" @click="startEdit">
             {{ v.answer ? '改答案' : '补答案' }}
           </button>
@@ -40,8 +39,18 @@
 
       <div class="rev-meta" v-html="v.meta"></div>
     </div>
-    <button class="rev-miss" :title="missTitle" @click="onMiss" @mouseenter="peek('miss', true)" @mouseleave="peek('miss', false)" @focus="peek('miss', true)" @blur="peek('miss', false)">✗</button>
-    <button class="rev-done" :title="doneTitle" @click="onDone" @mouseenter="peek('done', true)" @mouseleave="peek('done', false)" @focus="peek('done', true)" @blur="peek('done', false)">✓</button>
+
+    <!-- 三个判断类动作相邻：看答案 · ✗ · ✓ -->
+    <div class="rev-actions">
+      <button
+        v-if="v.answer && !editing"
+        class="rev-ans-toggle"
+        :title="showAns ? '收起答案' : '展开答案（悬停 ✓ 也会自动展开）'"
+        @click="showAns = !showAns"
+      >{{ showAns ? '收起' : '看答案' }}</button>
+      <button class="rev-miss" :title="missTitle" @click="onMiss" @mouseenter="peek('miss', true)" @mouseleave="peek('miss', false)" @focus="peek('miss', true)" @blur="peek('miss', false)">✗</button>
+      <button class="rev-done" :title="doneTitle" @click="onDone" @mouseenter="peek('done', true)" @mouseleave="peek('done', false)" @focus="peek('done', true)" @blur="peek('done', false)">✓</button>
+    </div>
   </div>
 </template>
 
