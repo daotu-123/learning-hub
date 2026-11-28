@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from ratelimit import LIMITER, retry_after
 from clientip import is_loopback as _loopback_fn, request_client_ip
+import publicmode
 
 from auth_sessions import (
     MIN_PASSWORD_LENGTH,
@@ -65,6 +66,22 @@ def _current_username(rec: dict) -> str:
 
 
 # ---------------------------------------------------------------- 登录
+
+def _should_apply_login_backoff(peer: str) -> bool:
+    """要不要给这次登录尝试计退避。
+
+    2026-11-28 档案 CR-001：原来这里判的是 `is_loopback(peer)` —— 那是**事实**
+    （来源是不是 127.0.0.1），而 cloudflared / tailscale funnel **正是从
+    127.0.0.1 回源**。公网模式下于是完全跳过退避：隧道进来的爆破可以无限撞口令，
+    把 Argon2id 的 CPU 当免费算力。
+
+    判「策略」：来自回环 **且** 本机豁免确实生效（公网模式下默认不生效）。
+    与 `main._loopback_exempt` 同一口径。
+    """
+    if not _loopback_fn(peer):
+        return True          # 非回环：一定要退避
+    return not publicmode.local_bypass_enabled()
+
 @router.post("/api/auth/login")
 def login(payload: LoginIn, request: Request):
     """口令登录换取会话令牌。
@@ -82,7 +99,7 @@ def login(payload: LoginIn, request: Request):
     # 回环豁免与中间件一致：本机桌面端连着输错 5 次就被锁 1 分钟，
     # 会把 owner 自己关在门外，而回环请求不存在"被爆破"的威胁。
     peer = request.client.host if request.client else ""
-    if not _loopback_fn(peer):
+    if _should_apply_login_backoff(peer):
         delay = LIMITER.login_try(ip, username)
         if delay > 0:
             ra = retry_after(delay)
@@ -102,7 +119,7 @@ def login(payload: LoginIn, request: Request):
         # 用户名不存在与口令错走同一条路径：同一条消息、同一个状态码。
         raise HTTPException(status_code=401, detail="用户名或口令错误")
 
-    if not _loopback_fn(peer):
+    if _should_apply_login_backoff(peer):
         LIMITER.login_success(ip, username)
     token, rec = create_session(
         user_agent=request.headers.get("user-agent", ""),

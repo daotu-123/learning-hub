@@ -244,6 +244,12 @@ async def auth_guard(request: Request, call_next):
         return await call_next(request)
     if path in AUTH_EXEMPT_API:
         return await call_next(request)
+    # 2026-11-28 档案 CR-002：CORS 预检（OPTIONS）**不带凭据**。
+    # 这里不放过的话预检被 401，浏览器直接拒绝发真正的请求 ——
+    # 表现为「跨源接口全挂」，而 `test_cors.py` 自己带了令牌，把洞盖住了。
+    # `rate_limit_guard` 早就有这条豁免，`auth_guard` 漏了。
+    if request.method == "OPTIONS":
+        return await call_next(request)
     # 第一轨：旧共享令牌。X-Token 头优先，其次 ?token= 参数（<img>/<a> 无法设头）。
     expected = auth_token()
     given = _request_token(request)
