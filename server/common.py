@@ -187,19 +187,47 @@ def atomic_write(path, data) -> None:
         反过来让 `knowledge_reader` import `writer` 就成环了。
     """
     import os as _os
+    import time as _time
+    import uuid as _uuid
     from pathlib import Path as _P
 
     p = _P(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
-    if isinstance(data, (bytes, bytearray)):
-        with open(tmp, "wb") as fh:
-            fh.write(bytes(data))
-            fh.flush()
-            _os.fsync(fh.fileno())
-    else:
-        with open(tmp, "w", encoding="utf-8", newline="") as fh:
-            fh.write(str(data))
-            fh.flush()
-            _os.fsync(fh.fileno())
-    _os.replace(tmp, p)
+    # 临时名必须**唯一**：固定名 "xxx.tmp" 在多线程/多进程下会互相覆盖。
+    # 2026-11-28 实测：并发写同一个文件时两个线程同时写同一个 .tmp，
+    # 一个 replace 之后另一个就写到孤儿文件上了 —— 表现为「随机丢更新」，
+    # 而且单独跑测试永远是绿的（只有全量并发时才偶发）。
+    tmp = p.with_name("%s.%s.tmp" % (p.name, _uuid.uuid4().hex[:12]))
+    try:
+        if isinstance(data, (bytes, bytearray)):
+            with open(tmp, "wb") as fh:
+                fh.write(bytes(data))
+                fh.flush()
+                _os.fsync(fh.fileno())
+        else:
+            with open(tmp, "w", encoding="utf-8", newline="") as fh:
+                fh.write(str(data))
+                fh.flush()
+                _os.fsync(fh.fileno())
+        # Windows 上 `os.replace` 可能撞上「文件被别的线程/进程短暂占用」
+        # （杀毒扫描、索引器、并发读）。裸调一次就抛 PermissionError，
+        # 那一次更新就丢了 —— 表现为「随机丢更新」，且单跑永远绿。
+        # 退避重试几次即可，总代价 < 0.3 s。
+        last = None
+        for attempt in range(6):
+            try:
+                _os.replace(tmp, p)
+                last = None
+                break
+            except PermissionError as exc:      # WinError 5 / 32
+                last = exc
+                _time.sleep(0.01 * (attempt + 1))
+        if last is not None:
+            raise last
+    except BaseException:
+        # 失败路径把自家临时文件清掉，别在数据目录里留一地 .tmp
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
