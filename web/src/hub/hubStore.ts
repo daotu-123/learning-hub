@@ -518,6 +518,34 @@ export async function planAdd(name: string) {
   await loadPlans()
 }
 
+/* ---------------- 改答案（2026-11-27） ---------------- */
+/** 把条目类型映射成后端认识的 kind：'' = 知识点本，其余同名。 */
+function answerKindOf(kind: string): string {
+  if (kind === 'retest') return 'retest'
+  if (kind === 'kaoyan') return 'kaoyan'
+  return 'kb'
+}
+
+/** 保存对一道题答案的修正/补充。成功返回新文本，失败返回空串并 toast。 */
+export async function saveAnswer(concept: string, kind: string, answer: string): Promise<string> {
+  const k = answerKindOf(kind)
+  try {
+    const j: any = await apiHub('/answer', {
+      method: 'POST',
+      body: JSON.stringify({ kind: k, concept, answer }),
+    })
+    if (j && j.ok) {
+      showToast(j.already ? '内容没变' : '答案已保存 ✓')
+      return String(j.text || answer)
+    }
+    showToast('没保存上：' + ((j && j.detail) || '服务端拒绝了'))
+    return ''
+  } catch (e: any) {
+    showToast('没保存上：' + (e && e.message ? e.message : ''))
+    return ''
+  }
+}
+
 /* ---------------- 复习 ---------------- */
 export async function loadReview() {
   const r = await apiHub('/review')
