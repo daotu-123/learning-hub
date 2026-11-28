@@ -15,8 +15,10 @@
           <button class="rev-ans-btn rev-ans-edit-btn" @click="startEdit">
             {{ v.answer ? '改答案' : '补答案' }}
           </button>
-          <span v-if="(showAns || peekAns) && v.answer" class="rev-ans-text" :class="{ 'is-peek': peekAns && !showAns }">{{ v.answer }}</span>
+          <span v-if="(showAns || peekKind === 'done') && v.answer" class="rev-ans-text" :class="{ 'is-peek': peekKind === 'done' && !showAns }">{{ v.answer }}</span>
           <span v-else-if="!v.answer" class="rev-ans-empty">还没有答案</span>
+          <!-- ✗ 的后果提示（与 ✓ 分开：两个键语义相反，反馈不该一样） -->
+          <span v-if="peekKind === 'miss'" class="rev-peek-warn">{{ missHint }}</span>
         </template>
 
         <div v-else class="rev-ans-editor">
@@ -38,8 +40,8 @@
 
       <div class="rev-meta" v-html="v.meta"></div>
     </div>
-    <button class="rev-miss" :title="missTitle" @click="onMiss" @mouseenter="peek(true)" @mouseleave="peek(false)" @focus="peek(true)" @blur="peek(false)">✗</button>
-    <button class="rev-done" :title="doneTitle" @click="onDone" @mouseenter="peek(true)" @mouseleave="peek(false)" @focus="peek(true)" @blur="peek(false)">✓</button>
+    <button class="rev-miss" :title="missTitle" @click="onMiss" @mouseenter="peek('miss', true)" @mouseleave="peek('miss', false)" @focus="peek('miss', true)" @blur="peek('miss', false)">✗</button>
+    <button class="rev-done" :title="doneTitle" @click="onDone" @mouseenter="peek('done', true)" @mouseleave="peek('done', false)" @focus="peek('done', true)" @blur="peek('done', false)">✓</button>
   </div>
 </template>
 
@@ -53,25 +55,39 @@ const emit = defineEmits<{ (e: 'update:answer', value: string): void }>()
 const v = computed(() => revItemView(props.item))
 const showAns = ref(false)
 
-/* ---- 悬停窥视答案（2026-11-28 主人提的交互）----
-   鼠标停在 ✓/✗ 上就把答案摊开 —— 判断正误前本来就要对一眼答案，
-   来回点「看答案」太碎。要点：
-   · 只有**真的有答案**才展开（否则空占位更烦）；
-   · 移开延迟 400ms 再收：鼠标从 ✓ 往 ✗ 上挪的瞬间不会闪一下；
-   · 键盘 focus 也算（Tab 到按钮上能看见答案，顺带补一点可访问性）；
-   · 触屏没有 hover，靠原来的「看答案」按钮，逻辑不变。 */
-const peekAns = ref(false)
-let peekTimer: ReturnType<typeof setTimeout> | null = null
-function peek(on: boolean) {
-  if (!props.item?.answer) return
-  if (peekTimer) { clearTimeout(peekTimer); peekTimer = null }
+/* ---- 悬停窥视（2026-11-28 主人提的交互，同日加了 ②③）----
+   鼠标停在 ✓/✗ 上：
+     · `✓` → 摊开答案（判断「答对了」之前总得对一眼）
+     · `✗` → 摊开**后果提示**（连对清零、几天后再来），不摊答案 ——
+       这两个键语义相反，给同一个反馈反而容易点错。 */
+const peekKind = ref<'' | 'done' | 'miss'>('')
+let peekShowTimer: ReturnType<typeof setTimeout> | null = null
+let peekHideTimer: ReturnType<typeof setTimeout> | null = null
+
+function peek(kind: 'done' | 'miss', on: boolean) {
+  if (peekShowTimer) { clearTimeout(peekShowTimer); peekShowTimer = null }
+  if (peekHideTimer) { clearTimeout(peekHideTimer); peekHideTimer = null }
   if (on) {
-    peekAns.value = true
+    // ② 200ms 才展开：鼠标扫过一排按钮时不会闪一串
+    peekShowTimer = setTimeout(() => { peekKind.value = kind; peekShowTimer = null }, 200)
   } else {
-    peekTimer = setTimeout(() => { peekAns.value = false; peekTimer = null }, 400)
+    // 移开延迟 400ms 再收：从 ✓ 往 ✗ 上挪的瞬间不闪
+    peekHideTimer = setTimeout(() => { peekKind.value = ''; peekHideTimer = null }, 400)
   }
 }
-onUnmounted(() => { if (peekTimer) clearTimeout(peekTimer) })
+onUnmounted(() => {
+  if (peekShowTimer) clearTimeout(peekShowTimer)
+  if (peekHideTimer) clearTimeout(peekHideTimer)
+})
+
+/** ✗ 的后果提示：把 title 里的说法摊到明面上，不用悬停等 tooltip。 */
+const missHint = computed(() => {
+  const k = v.value.kind
+  if (k === 'retest') return '✗ 连对清零，3 天后再来'
+  if (k === 'kaoyan') return '✗ 记为又错一次，明天再来'
+  if (k === 'word') return '✗ 这个词会重新排进队'
+  return '✗ 没记住：连对清零，3 天后再复习'
+})
 
 /* ---- 改/补答案 ---- */
 const editing = ref(false)

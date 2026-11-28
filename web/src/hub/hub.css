@@ -408,3 +408,14 @@
 }
 /* 悬停时按钮轻微提亮，暗示「这里有东西」 */
 .hub .rev-done:hover, .hub .rev-miss:hover{filter:brightness(1.06);}
+
+/* ✗ 的后果提示：跟答案预览用同一套位置，但配红调，一眼区分「这是警告不是答案」 */
+.hub .rev-peek-warn{
+  font-size:calc(11.5px * var(--ui-scale, 1));
+  color:#b04a38;
+  border-left:calc(2px * var(--ui-scale, 1)) solid #d4735f;
+  padding-left:calc(7px * var(--ui-scale, 1));
+  background:rgba(212,115,95,.09);
+  border-radius:0 calc(6px * var(--ui-scale, 1)) calc(6px * var(--ui-scale, 1)) 0;
+  animation:hub-peek-in .12s ease-out;
+}
