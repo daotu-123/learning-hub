@@ -77,8 +77,11 @@ function peek(kind: 'done' | 'miss', on: boolean) {
   if (peekShowTimer) { clearTimeout(peekShowTimer); peekShowTimer = null }
   if (peekHideTimer) { clearTimeout(peekHideTimer); peekHideTimer = null }
   if (on) {
-    // ② 200ms 才展开：鼠标扫过一排按钮时不会闪一串
-    peekShowTimer = setTimeout(() => { peekKind.value = kind; peekShowTimer = null }, 200)
+    // 2026-11-28 晚（主人）：`✓` 要**悬停满 1 秒**才展开答案 ——
+    // 200ms 太敏感，鼠标从条目上扫过就弹一下，反而打断。
+    // `✗` 那边是「后果提示」不是答案，等 1 秒太重，保持 300ms 快提示。
+    const delay = kind === 'done' ? 1000 : 300
+    peekShowTimer = setTimeout(() => { peekKind.value = kind; peekShowTimer = null }, delay)
   } else {
     // 移开延迟 400ms 再收：从 ✓ 往 ✗ 上挪的瞬间不闪
     peekHideTimer = setTimeout(() => { peekKind.value = ''; peekHideTimer = null }, 400)
