@@ -527,16 +527,29 @@ function answerKindOf(kind: string): string {
 }
 
 /** 保存对一道题答案的修正/补充。成功返回新文本，失败返回空串并 toast。 */
-export async function saveAnswer(concept: string, kind: string, answer: string): Promise<string> {
+/**
+ * 保存对一道题的修改。
+ *
+ * 2026-11-29 主人：「题目也要能改，最好同步 Obsidian」。所以加了 fullText ——
+ * 传了它就是**整条替换**（题干 + 答案一起改），不传才只换答案段。
+ *
+ * 服务端写完账本还会重建当天的复习单（`sync_sheet`），
+ * 而 `知识点本.json` 本身就在 vault 里，两层都会同步到 Obsidian。
+ */
+export async function saveAnswer(
+  concept: string,
+  kind: string,
+  answer: string,
+  fullText = '',
+): Promise<string> {
   const k = answerKindOf(kind)
   try {
-    const j: any = await apiHub('/answer', {
-      method: 'POST',
-      body: JSON.stringify({ kind: k, concept, answer }),
-    })
+    const body: any = { kind: k, concept, answer }
+    if (fullText) body.full_text = fullText
+    const j: any = await apiHub('/answer', { method: 'POST', body: JSON.stringify(body) })
     if (j && j.ok) {
-      showToast(j.already ? '内容没变' : '答案已保存 ✓')
-      return String(j.text || answer)
+      showToast(j.already ? '内容没变' : (fullText ? '题目已保存 ✓' : '答案已保存 ✓'))
+      return String(j.text || fullText || answer)
     }
     showToast('没保存上：' + ((j && j.detail) || '服务端拒绝了'))
     return ''

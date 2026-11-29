@@ -512,6 +512,20 @@ def hub_answer(body: AnswerIn):
         if reason in ("empty", "unknown_kind"):
             raise HTTPException(status_code=400, detail="参数不完整")
         return res
+
+    # 改完立刻把今天的复习单重建一遍（2026-11-29 主人要求「最好能同步 Obsidian」）。
+    # 两层同步：
+    #   · 第一层自动：`知识点本.json` 本身就躺在 Obsidian vault 里，写盘即同步；
+    #   · 第二层是复习单 `总结&复习/{月}/{日期}.md` —— 它是快照，不重建就一直显示旧题。
+    # `sync_sheet(create=False)` 只在当天单子已存在时重建，不会凭空造一份；
+    # 它也保留了 ext 段（考研/英语），不会把 hermes 注入的内容冲掉。
+    try:
+        kr.sync_sheet(create=False)
+    except Exception as exc:  # noqa: BLE001
+        # 单子重建失败不该让「答案已保存」变成报错 —— 账本已经写成功了
+        res["sheet_sync"] = "failed: %s" % exc
+    else:
+        res["sheet_sync"] = "ok"
     return res
 
 

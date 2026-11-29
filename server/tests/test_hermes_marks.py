@@ -159,4 +159,7 @@ def test_advance_wrong_resets(env):
     hit = next(it for it in book["items"] if it["text"].startswith("螺栓长度确定"))
     assert hit["last_review"] == DAY
     assert int(hit.get("reviews", 0)) == 0, "没记住要清零"
-    assert hit["due"] and hit["due"] <= "2026-11-27", "下次应该提前，不是往后推"
+    # 2026-11-29 修：原来写死 `<= "2026-11-27"`，跨天必挂。
+    # 「没记住」的语义是**明天再来**（间隔下限 1 天），所以 due 应当正好是 DAY+1。
+    expect_due = (_TODAY - datetime.timedelta(days=1)).isoformat()   # DAY 是 _TODAY-2
+    assert hit["due"] == expect_due, "没记住应当是明天再来：%s != %s" % (hit["due"], expect_due)

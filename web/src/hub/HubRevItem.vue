@@ -25,7 +25,7 @@
             ref="box"
             v-model="draft"
             rows="3"
-            placeholder="写答案（多空位用 | 分段，例：深沟球接触角为：0° | 角接触球轴承为：15°）"
+            placeholder="题干和答案都能改。多问用 | 分段，例：深沟球接触角为：0° | 角接触球轴承为：15°"
             @keydown.ctrl.enter.prevent="commit"
             @keydown.esc.prevent="cancel"
           ></textarea>
@@ -109,8 +109,23 @@ const box = ref<HTMLTextAreaElement | null>(null)
 // 单词条目没有「答案」这个概念（词本身就是题目），不给编辑入口
 const canEdit = computed(() => v.value.kind !== 'word')
 
+/** 编辑框里放**整条原文**（题干：答案），而不只是答案。
+ *
+ * 2026-11-29 主人：「题目也要能改」。知识点条目的 `raw` 就是
+ * `题干：答案` 的完整原文（后端 `review_payload` 已经带出来），
+ * 直接编辑它 → 保存时传 `full_text` 整条替换。
+ * 考研/复测那几类没有可靠原文的，退回「题干：答案」的拼法。
+ */
+function originalText(): string {
+  const raw = String(props.item?.raw || '')
+  if (raw) return raw
+  const c = String(props.item?.concept || '')
+  const a = String(props.item?.answer || '')
+  return a ? c + '：' + a : c
+}
+
 async function startEdit() {
-  draft.value = String(props.item.answer || '')
+  draft.value = originalText()
   editing.value = true
   showAns.value = true
   await nextTick()
@@ -126,7 +141,8 @@ async function commit() {
   const text = draft.value.trim()
   if (!text) return
   saving.value = true
-  const saved = await saveAnswer(v.value.concept, v.value.kind, text)
+  // 整条替换：题干和答案都能改
+  const saved = await saveAnswer(v.value.concept, v.value.kind, text, text)
   saving.value = false
   if (saved) {
     // 就地更新，不整页刷新（复习列表刷一遍会把人吹回顶部）
