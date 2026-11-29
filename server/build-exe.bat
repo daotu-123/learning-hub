@@ -1,4 +1,10 @@
 @echo off
+REM 2026-11-29：清掉 PYTHONPATH / PYTHONHOME。
+REM 某些宿主（DSH 会话、hermes kernel）会把自己的 site-packages 塞进 PYTHONPATH，
+REM PyInstaller 顺着它就能捡到别的版本的 pydantic —— 打包**照样成功**，
+REM 但产物里的 pydantic_core 是坏的，exe 起来就 ImportError: ArgsKwargs。
+set PYTHONPATH=
+set PYTHONHOME=
 REM ===================================================================
 REM  LearningHub Windows build script (M3-P1-1, VERSION added in P1-7)
 REM
