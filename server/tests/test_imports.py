@@ -79,6 +79,7 @@ EXPECTED_MODULES = [
     "hub.answer_editor",
     "hub.matching",
     "hub.plan_reader",
+    "hub.english_reader",
     "hub.srs",
     "hub.vault_reader",
     "hub.writer",

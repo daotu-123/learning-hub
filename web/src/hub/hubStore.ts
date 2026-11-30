@@ -98,7 +98,7 @@ async function hubFetch(path: string, opts: RequestInit = {}): Promise<Response>
  */
 const inflightGet = new Map<string, Promise<any>>()
 
-async function apiHub<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
+export async function apiHub<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
   const method = String((opts as any).method || 'GET').toUpperCase()
   if (method === 'GET') {
     const running = inflightGet.get(path)

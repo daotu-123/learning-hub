@@ -31,6 +31,7 @@ from . import retest_reader as rr
 from . import extra_reader as er
 from . import answer_editor as ae
 from . import plan_reader as pr
+from . import english_reader as en
 from . import srs
 from . import writer as wr
 
@@ -380,6 +381,36 @@ class PlanDocToggleIn(BaseModel):
     done: bool
     text: str = ""              # 调用方看到的正文，用于防行号漂移
 
+
+# ---------------------------------------------------------------- 英语（2026-11-30）
+@router.get("/info")
+def hub_info():
+    """信息学习：文章列表 + 推荐视频（2026-11-30）。"""
+    return en.info()
+
+
+@router.get("/info/article")
+def hub_info_article(rel: str = Query(...)):
+    """读一篇文章正文。"""
+    try:
+        return en.article_text(rel)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+@router.get("/english")
+def hub_english():
+    """英语视图一次拿全：今日单词 + 错词新卷 + 最近翻译。
+
+    数据源全是既有的：当天复习单的单词段、`英语/单词错词本.md`、
+    `depot/homework/英语/英语翻译/`。不新建账本。
+    """
+    return en.summary()
+
+
+@router.get("/english/wrong")
+def hub_english_wrong(today: str = "", limit: int = Query(60, ge=1, le=300)):
+    """错词本里「该重考」的词（下次出现 <= today 且连对 < 3）。"""
+    return en.wrong_words(today, limit)
 
 @router.get("/plan-docs")
 def hub_plan_docs():

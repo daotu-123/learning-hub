@@ -277,7 +277,7 @@ def test_audit_path_follows_monkeypatched_account_file(store, monkeypatch, capsy
     如果 manage.py 写成 `from auth_sessions import ACCOUNT_JSON`，
     导入时就绑死了旧值，这里会打印真实数据目录的路径——测试要能抓住。
     """
-real = Path(r"D:\tmp\LearningHub-data\account.json")
+    real = Path(r"D:\tmp\LearningHub-data\account.json")
     fake = store / "account.json"
     monkeypatch.setattr(auth_sessions, "ACCOUNT_JSON", fake)
     monkeypatch.setattr(manage, "_read_secret", lambda prompt="": "unit-test-only-not-a-real-secret")

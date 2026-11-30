@@ -60,6 +60,14 @@
       <section class="view" :class="{ active: hubState.view === 'review' }" id="view-review">
         <ReviewView />
       </section>
+
+      <section class="view" :class="{ active: hubState.view === 'english' }" id="view-english">
+        <EnglishView />
+      </section>
+
+      <section class="view" :class="{ active: hubState.view === 'info' }" id="view-info">
+        <InfoView />
+      </section>
       <section class="view" :class="{ active: hubState.view === 'focus' }" id="view-focus">
         <FocusView />
       </section>
@@ -89,6 +97,8 @@ import OverviewView from './OverviewView.vue'
 import TodayView from './TodayView.vue'
 import PlansView from './PlansView.vue'
 import ReviewView from './ReviewView.vue'
+import EnglishView from './EnglishView.vue'
+import InfoView from './InfoView.vue'
 import FocusView from './FocusView.vue'
 import FeedbackView from './FeedbackView.vue'
 import LibraryView from './LibraryView.vue'
@@ -123,6 +133,10 @@ const NAV_ITEMS = [
     icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
   },
   {
+    view: 'english', label: '英语',
+    icon: '<path d="M4 6h9M8.5 6v13M4 19h9"/><circle cx="17.5" cy="16" r="3.5"/><path d="M21 16v4"/>',
+  },
+  {
     view: 'focus', label: '专注',
     icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>',
   },
@@ -139,6 +153,10 @@ const NAV_ITEMS = [
     icon: '<path d="M22 9L12 4 2 9l10 5 10-5z"/><path d="M6 11.5V17c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5"/>',
   },
   {
+    view: 'info', label: '信息学习',
+    icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4-2.5z"/>',
+  },
+  {
     view: 'settings', label: '设置',
     icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   },
@@ -146,8 +164,8 @@ const NAV_ITEMS = [
 
 /* 顶部导航分组（2026-11-15）：
    PRIMARY 常驻，SECONDARY（含设置）收进「更多」。原来 8 项挤一行，后三个被挤出屏幕。 */
-const PRIMARY_NAV = NAV_ITEMS.filter((n: any) => ['overview', 'today', 'review', 'focus'].includes(n.view))
-const SECONDARY_NAV = NAV_ITEMS.filter((n: any) => ['plans', 'feedback', 'library', 'classroom', 'settings'].includes(n.view))
+const PRIMARY_NAV = NAV_ITEMS.filter((n: any) => ['overview', 'today', 'review', 'english', 'focus'].includes(n.view))
+const SECONDARY_NAV = NAV_ITEMS.filter((n: any) => ['plans', 'info', 'feedback', 'library', 'classroom', 'settings'].includes(n.view))
 const moreOpen = ref(false)
 const isMoreActive = computed(() => SECONDARY_NAV.some((n: any) => n.view === hubState.view))
 
