@@ -392,8 +392,11 @@ def practice_get(date: str = "") -> Dict:
     return (_practice_load().get(day) or {})
 
 
-def practice_set(date: str, word: str, cn: str = "", ok=None) -> Dict:
-    """写一条练习记录（只写中枢本地，不碰 Obsidian）。"""
+def practice_set(date: str, word: str, cn: str = "", ok=None, right=None) -> Dict:
+    """写一条练习记录（只写中枢本地，不碰 Obsidian）。
+
+    `right` 是判错时 AI 给出的**正确释义**，前端拿它显示「正确：xxx」。
+    """
     import json
     from common import atomic_write
 
@@ -408,6 +411,8 @@ def practice_set(date: str, word: str, cn: str = "", ok=None) -> Dict:
         rec["cn"] = str(cn)[:200]
     if ok is not None:
         rec["ok"] = bool(ok)
+    if right is not None:
+        rec["right"] = str(right)[:60]
     # 只留最近 30 天，别让文件无限长
     if len(data) > 30:
         for k in sorted(data.keys())[:-30]:

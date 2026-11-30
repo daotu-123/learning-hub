@@ -40,6 +40,9 @@
         <button class="grade-btn" :disabled="grading || !filledCount" @click="doGrade">
           {{ grading ? '判卷中…' : `一键判卷（${filledCount} 个已填）` }}
         </button>
+        <button class="grade-btn ghost" title="错的排最前、没做的中间、做对的沉底" @click="resort">
+          重新排词
+        </button>
         <span class="tag">{{ wrongDue }} 个该重考 / 共 {{ wrongTotal }}</span>
       </span>
     </div>
@@ -57,6 +60,9 @@
             <tr v-for="(w, i) in wrongShown" :key="w.word + i" :class="{ bad: practice[w.word] && practice[w.word].ok === false, ok: practice[w.word] && practice[w.word].ok === true }">
               <td class="dw-word">{{ w.word }}</td>
               <td class="dw-cn">
+                <div v-if="practice[w.word] && practice[w.word].ok === false && practice[w.word].right" class="dw-right">
+                  正确：{{ practice[w.word].right }}
+                </div>
                 <input
                   class="dw-input wrong-input"
                   :data-idx="i"
@@ -207,6 +213,23 @@ function openInObsidian(t: any) {
   } catch (e) {
     showToast('没打开：' + url)
   }
+}
+
+/** 重新排词：错的排最前 → 没做的 → 做对的。纯前端重排，不改任何数据。
+ *  主人批完一批后点它，剩下的空白词就集中到上面来了。 */
+function resort() {
+  const rank = (w: any) => {
+    const r = practice.value[w.word]
+    if (r && r.ok === false) return 0      // 错的最优先
+    if (!r || (!r.ok && !r.cn)) return 1   // 完全没动
+    if (r.ok === true) return 3            // 做对了沉底
+    return 2                               // 填了但没判
+  }
+  wrongItems.value = [...wrongItems.value].sort((a: any, b: any) => {
+    const d = rank(a) - rank(b)
+    return d !== 0 ? d : 0
+  })
+  showToast('已重排：错的在上，做对的沉底')
 }
 
 /** 回车：先把这一格存下来，再跳到下一行（最后一格就收键盘）。
@@ -417,4 +440,15 @@ onMounted(load)
 }
 .grade-btn:hover:not(:disabled) { filter: brightness(1.06); }
 .grade-btn:disabled { opacity: .45; cursor: default; border-color: rgba(37, 74, 52, .2); background: transparent; color: var(--muted); }
+
+.dw-right {
+  font-size: 11px; color: #b4543c; line-height: 1.4;
+  margin-bottom: 2px; padding-left: 6px;
+  border-left: 2px solid rgba(180, 84, 60, .45);
+}
+.grade-btn.ghost {
+  background: transparent; color: var(--primary);
+  border-color: rgba(63, 145, 96, .35);
+}
+.grade-btn.ghost:hover { background: rgba(63, 145, 96, .1); }
 </style>

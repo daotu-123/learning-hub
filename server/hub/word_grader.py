@@ -41,10 +41,12 @@ BATCH = 40
 TIMEOUT = 120
 
 SYSTEM = (
-    "你是英语老师，判断学生给的中文释义是否正确。"
-    "只输出一个 JSON 对象，键是英文单词，值是 true（释义正确）或 false（不正确）。"
+    "你是英语老师，判断学生给的中文释义是否正确，**判错时顺手给出正确释义**。"
+    "只输出一个 JSON 对象，键是英文单词，值是：\n"
+    "  正确 → true\n"
+    "  错误 → {\"ok\": false, \"right\": \"正确的中文释义\"}\n"
     "释义只要**核心意思对**就算正确，不要求逐字对应；带括号补充说明的不扣分。"
-    "不要输出任何解释、不要加 markdown 代码块。"
+    "right 要简短（不超过 20 字，多义用「；」分隔），不要输出任何解释、不要加 markdown 代码块。"
 )
 
 
@@ -89,7 +91,7 @@ def _ask(pairs: List[Dict]) -> Dict[str, bool]:
     user = (
         "判断下列英文单词的中文释义是否正确：\n"
         + json.dumps(payload, ensure_ascii=False)
-        + '\n\n只回 JSON，形如 {"word1": true, "word2": false}'
+        + '\n\n只回 JSON：对的写 true，错的写 {"ok": false, "right": "正确释义"}'
     )
     body = {
         "model": MODEL,
@@ -120,12 +122,18 @@ def _ask(pairs: List[Dict]) -> Dict[str, bool]:
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError("模型回的 JSON 解析不了：%s" % exc)
 
-    out: Dict[str, bool] = {}
+    out: Dict[str, Dict] = {}
     for k, v in raw.items():
+        word = str(k).strip()
         if isinstance(v, bool):
-            out[str(k).strip()] = v
+            out[word] = {"ok": v, "right": ""}
+        elif isinstance(v, dict):
+            ok = v.get("ok")
+            if isinstance(ok, str):
+                ok = ok.strip().lower() in ("true", "1", "yes", "对", "正确")
+            out[word] = {"ok": bool(ok), "right": str(v.get("right") or "").strip()[:40]}
         elif isinstance(v, str):
-            out[str(k).strip()] = v.strip().lower() in ("true", "1", "yes", "对", "正确")
+            out[word] = {"ok": v.strip().lower() in ("true", "1", "yes", "对", "正确"), "right": ""}
     return out
 
 
@@ -159,14 +167,14 @@ def grade(words: List[Dict]) -> Dict:
     if not verdict:
         return {"ok": False, "reason": "api_failed", "errors": errors, "skipped": skipped}
 
-    # 写回 practice（只改 ok，不动中文）
-    for word, ok in verdict.items():
+    # 写回 practice：ok + 判错时的正确释义（原本填的中文一个字不动）
+    for word, rec in verdict.items():
         try:
-            en.practice_set("", word, None, ok)
+            en.practice_set("", word, None, rec.get("ok"), rec.get("right") or None)
         except Exception:  # noqa: BLE001
             pass
 
-    good = sum(1 for v in verdict.values() if v)
+    good = sum(1 for v in verdict.values() if v.get("ok"))
     return {
         "ok": True,
         "graded": len(verdict),
