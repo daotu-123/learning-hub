@@ -8,6 +8,7 @@
 进而影响同会话其它测试。
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,25 +21,39 @@ REPO_ROOT = SERVER_DIR.parent
 # 缺省值基线（与 git 历史里的硬编码一一对应）。
 #
 # 2026-11-14 变更：root / data 不再钉死仓库绝对路径。
-# 起因：仓库被搬动（<项目根> → <项目根>）后，config 仍把
+# 起因：仓库被搬动（旧仓库名 → learning-hub）后，config 仍把
 # 缺省根指向旧路径，静态托管去旧路径找 web_dist，/app 与 /hub 全 404，而数据目录
 # 又指对新仓库 —— "服务能起、页面打不开"，极难判断。现改为：源码运行 = 仓库根，
 # 打包运行 = exe 所在目录（见 config._default_root）。其余值仍逐字比对历史硬编码。
+def _home() -> Path:
+    """与 config._home() 同一个口径（USERPROFILE 优先）。"""
+    return Path(os.environ.get("USERPROFILE") or Path.home())
+
+
+# 缺省值基线。2026-11-30：路径类默认值不再指向开发机（仓库要公开），
+# 改为「local_paths.json 覆盖，否则中性默认」。本机真实路径在
+# server/local_paths.json（.gitignore 掉），不给公开克隆看。
 HARDCODED = {
     "host": "0.0.0.0",
     "port": "8637",
     "root": str(REPO_ROOT),
-    "vault": r"<vault>",
-    "favorites": r"<收藏库 vault>",
-    "hermes": r"<hermes 脚本目录>",
-    "deeptutor": r"<DeepTutor 数据目录>",
+    "vault": str(_home() / "Documents" / "Obsidian"),
+    "favorites": str(_home() / "Documents" / "Obsidian"),
+    "hermes": str(_home() / ".hermes" / "scripts"),
+    "deeptutor": str(_home() / ".deeptutor" / "data"),
     "data": str(REPO_ROOT / "server" / "data"),
     "udp_port": "8638",
 }
 
 
-def _config_env(extra: dict) -> dict:
-    """子进程里加载 config 并 dump 关键值，避免污染当前进程。"""
+def _config_env(extra: dict, disable_local: bool = True) -> dict:
+    """子进程里加载 config 并 dump 关键值，避免污染当前进程。
+
+    disable_local=True 时强制无视 server/local_paths.json，锁定「中性默认值」。
+    """
+    extra = dict(extra)
+    if disable_local:
+        extra["HUB_NO_LOCAL_PATHS"] = "1"
     code = (
         "import json,os;"
         + "".join(f"os.environ[{k!r}]={v!r};" for k, v in extra.items())
@@ -59,18 +74,40 @@ def _config_env(extra: dict) -> dict:
 # ---------------- 默认值 = 历史硬编码 ----------------
 
 def test_defaults_equal_hardcoded():
-    import config
+    """中性默认值：清空环境变量、无视 local_paths.json 后逐项比对。"""
+    got = _config_env({})
+    assert got["host"] == HARDCODED["host"]
+    assert got["port"] == int(HARDCODED["port"])
+    assert got["root"] == HARDCODED["root"]
+    assert got["vault"] == HARDCODED["vault"]
+    assert got["fav"] == HARDCODED["favorites"]
+    assert got["hermes"] == HARDCODED["hermes"]
+    assert got["deeptutor"] == HARDCODED["deeptutor"]
+    assert got["data"] == HARDCODED["data"]
+    assert got["udp"] == int(HARDCODED["udp_port"])
+    assert got["token"] == ""      # 空 = 沿用 settings.json 惰性生成
 
-    assert config.HUB_HOST == HARDCODED["host"]
-    assert config.HUB_PORT == int(HARDCODED["port"])
-    assert str(config.HUB_ROOT) == HARDCODED["root"]
-    assert str(config.OBSIDIAN_VAULT) == HARDCODED["vault"]
-    assert str(config.FAVORITES_ROOT) == HARDCODED["favorites"]
-    assert str(config.HERMES_DIR) == HARDCODED["hermes"]
-    assert str(config.DEEPTUTOR_DIR) == HARDCODED["deeptutor"]
-    assert str(config.DATA_DIR) == HARDCODED["data"]
-    assert config.UDP_PORT == int(HARDCODED["udp_port"])
-    assert config.HUB_AUTH_TOKEN == ""      # 空 = 沿用 settings.json 惰性生成
+
+def test_local_paths_json_overrides_neutral_defaults():
+    """本机 private 路径文件存在时，四个默认值要被它接管。"""
+    lp = SERVER_DIR / "local_paths.json"
+    if not lp.exists():
+        pytest.skip("本机没有 server/local_paths.json（公开克隆的正常状态）")
+    data = json.loads(lp.read_text(encoding="utf-8"))
+    got = _config_env({}, disable_local=False)
+    assert got["vault"] == data["HUB_VAULT"]
+    assert got["fav"] == data["HUB_FAVORITES"]
+    assert got["hermes"] == data["HUB_HERMES_DIR"]
+    assert got["deeptutor"] == data["HUB_DEEPTUTOR_DIR"]
+
+
+def test_env_beats_local_paths():
+    """环境变量仍然最优先：同时存在时以环境变量为准。"""
+    lp = SERVER_DIR / "local_paths.json"
+    if not lp.exists():
+        pytest.skip("本机没有 server/local_paths.json")
+    got = _config_env({"HUB_VAULT": r"D:\tmp\vault"}, disable_local=False)
+    assert got["vault"] == r"D:\tmp\vault"
 
 
 def test_defaults_unchanged_with_clean_env():
@@ -232,7 +269,7 @@ def test_hub_root_drives_data_dir_default():
 
 
 # ---------------- 打包运行时的 DATA_DIR 缺省值 ----------------
-# 这一组是本轮踩出来的：HUB_ROOT 的缺省值是开发机路径 <项目根>，
+# 这一组是本轮踩出来的：HUB_ROOT 的缺省值曾是开发机路径，
 # 它会被原样打进 exe。部署机上该路径不存在 → sqlite 报看不懂的错；
 # 更糟的是若部署机上恰好有同名路径，账号会被悄悄写进去
 # （实测：不带 HUB_DATA_DIR 跑 LearningHubManage.exe，账号写进了开发机
@@ -262,7 +299,7 @@ def _frozen_config_env(extra: dict) -> dict:
 
 
 def test_frozen_data_dir_defaults_to_exe_sibling():
-    """打包运行时：不设 HUB_DATA_DIR → <exe 目录>\data，而不是开发机路径。"""
+    r"""打包运行时：不设 HUB_DATA_DIR → <exe 目录>\data，而不是开发机路径。"""
     got = _frozen_config_env({"_EXE_": r"C:\Deploy\LearningHub\LearningHub.exe"})
     assert got["data"] == r"C:\Deploy\LearningHub\data"
     assert got["usage"] == r"C:\Deploy\LearningHub\data\usage.db"

@@ -3,7 +3,7 @@
 Workbench PC Sync Server (工作台 PC 端同步服务器)
 - 局域网内供 Android App 访问
 - 聚合: 抖音/小红书当日收藏、DeepTutor 当日活动、Obsidian 日记读写、手机使用时间统计
-- 所有数据只在本机 (<项目根>\server\data\) 与 Obsidian vault 之间流动, 不上云
+- 所有数据只在本机 (server/data/) 与 Obsidian vault 之间流动, 不上云
 
 M1b-2 起本文件只保留：app 实例、三个中间件（CORS → PNA → auth）、鉴权代码、
 GET /api/auth/token、GET /、include_router、启动入口。

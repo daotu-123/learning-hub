@@ -12,11 +12,15 @@
 新增环境变量清单：
     HUB_HOST          监听地址            默认 0.0.0.0
     HUB_PORT          监听端口            默认 8637
-    HUB_ROOT          项目根              默认 <项目根>
-    HUB_VAULT         Obsidian 主 vault   默认 <vault>
-    HUB_FAVORITES     收藏库 vault        默认 <收藏库 vault>
-    HUB_HERMES_DIR    hermes 账本目录     默认 <hermes 脚本目录>
-    HUB_DEEPTUTOR_DIR DeepTutor 数据目录  默认 <DeepTutor 数据目录>
+    HUB_ROOT          项目根              默认 源码=仓库根 / 打包=exe 目录
+    HUB_VAULT         Obsidian 主 vault   默认 server/local_paths.json，缺省 ~/Documents/Obsidian
+    HUB_FAVORITES     收藏库 vault        默认同上
+    HUB_HERMES_DIR    hermes 账本目录     默认 ~/.hermes/scripts
+    HUB_DEEPTUTOR_DIR DeepTutor 数据目录  默认 ~/.deeptutor/data
+
+本机真实路径不写进仓库：放 server/local_paths.json（.gitignore 掉），
+或打包运行时放 %LOCALAPPDATA%\\LearningHub\\local_paths.json。
+两个文件都只是给缺省值兜底，环境变量仍然最优先。
     HUB_DATA_DIR      数据目录            默认 <HUB_ROOT>\\server\\data
     HUB_UDP_PORT      UDP 发现广播端口    默认 8638
     HUB_AUTH_TOKEN   访问令牌（可选）     默认空 = 沿用 settings.json 惰性生成链路
@@ -40,6 +44,7 @@ M3-P5 新增（公网模式）：
                      不设 = 行为与之前逐字一致。
     HUB_LOCAL_BYPASS 1 = 本机免令牌调试。**默认关**，公网模式下极危险。
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -75,11 +80,56 @@ def _env_bool(name: str, default: str = "0") -> bool:
     return v in ("1", "true", "yes", "on")
 
 
+# ---------------------------------------------------------------- 本机私有路径
+# 开发机的真实路径不进仓库。lookup 顺序：
+#   1) HUB_NO_LOCAL_PATHS=1  → 完全不读（测试用来锁定「中性默认值」）
+#   2) server/local_paths.json                    ← 源码运行
+#   3) %LOCALAPPDATA%/LearningHub/local_paths.json ← 打包运行（exe 读不到仓库目录）
+# 都没有 = 空字典，全部走下面的中性默认；环境变量仍然最外层优先。
+def _load_local_paths() -> dict:
+    if (os.environ.get("HUB_NO_LOCAL_PATHS") or "").strip() == "1":
+        return {}
+    cands = []
+    try:
+        cands.append(Path(__file__).resolve().parent / "local_paths.json")
+    except OSError:
+        pass
+    localapp = (os.environ.get("LOCALAPPDATA") or "").strip()
+    if localapp:
+        cands.append(Path(localapp) / "LearningHub" / "local_paths.json")
+    for fp in cands:
+        try:
+            data = json.loads(fp.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            continue
+    return {}
+
+
+LOCAL_PATHS = _load_local_paths()
+
+
+def _home() -> Path:
+    return Path(os.environ.get("USERPROFILE") or Path.home())
+
+
+def _private(key: str, fallback: str) -> str:
+    """local_paths.json 里的值 > 中性默认。"""
+    v = LOCAL_PATHS.get(key)
+    return str(v) if v else fallback
+
+
+def private_path(key: str, fallback: str) -> str:
+    """公开别名：openmaic / make_icon 也要读同一份本机路径。"""
+    return _private(key, fallback)
+
+
 # ---------------------------------------------------------------- 项目根
-# 原 main.py:30 的硬编码。VPS 上项目不会装在 <项目根>，必须可覆盖。
+# 原 main.py:30 的硬编码。VPS 上项目不会装在开发机的仓库路径，必须可覆盖。
 #
 # 2026-11-14 修：缺省值不再写死仓库绝对路径，否则仓库被搬走（本次从
-# <项目根> 搬到 <项目根>）后，静态托管仍去旧路径找
+# 仓库曾经搬过一次家），静态托管仍去旧路径找
 # server/web_dist，/app 与 /hub 全 404，而 HUB_DATA_DIR 又指对新目录——
 # 表现为"服务能起、页面打不开"，极难判断是路径问题。
 #   · 打包运行（frozen）：exe 所在目录（部署目录），与 DATA_DIR 缺省口径一致
@@ -158,7 +208,7 @@ HUB_HOST = _env("HUB_HOST", _default_host())
 #   源码运行  <HUB_ROOT>\server\data          （历史行为，逐字不变）
 #   打包运行  <exe 所在目录>\data
 #
-# 为什么打包时要另算：HUB_ROOT 的缺省值是开发机路径 <项目根>，
+# 为什么打包时要另算：源码运行时 HUB_ROOT 的缺省值是仓库根，
 # 这个字符串会被原样打进 exe。部署机上它不存在，于是 sqlite3.connect
 # 报一个看不懂的错；更糟的是若部署机上恰好有同名路径，账号会被**悄悄**
 # 写进去——本轮实测踩到：不带 HUB_DATA_DIR 跑 LearningHubManage.exe，
@@ -181,18 +231,40 @@ USAGE_DB = DATA_DIR / "usage.db"     # 原 main.py:34 / hub/router.py:35
 # ---------------------------------------------------------------- Obsidian vault
 # 原 main.py:37、hub/vault_reader.py:16、hub/openmaic.py:42（三处重复 → 现在同一来源）
 OBSIDIAN_VAULT = _env_path(
-    "HUB_VAULT", r"<vault>"
+    "HUB_VAULT",
+    _private("HUB_VAULT", str(_home() / "Documents" / "Obsidian")),
 )
 # 原 main.py:39（XHS_DIR）、hub/vault_reader.py:19（CLASS_DIR）
-FAVORITES_ROOT = _env_path("HUB_FAVORITES", r"<收藏库 vault>")
+FAVORITES_ROOT = _env_path(
+    "HUB_FAVORITES",
+    _private("HUB_FAVORITES", str(_home() / "Documents" / "Obsidian")),
+)
 
 # ---------------------------------------------------------------- hermes 账本
 # 原 hub/vault_reader.py:20、hub/queue_reader.py:16（两处重复）
-HERMES_DIR = _env_path("HUB_HERMES_DIR", r"<hermes 脚本目录>")
+HERMES_DIR = _env_path(
+    "HUB_HERMES_DIR", _private("HUB_HERMES_DIR", str(_home() / ".hermes" / "scripts"))
+)
 
 # ---------------------------------------------------------------- DeepTutor
 # 原 main.py:50-51（chat_history.db 与 logs/deeptutor.jsonl）
-DEEPTUTOR_DIR = _env_path("HUB_DEEPTUTOR_DIR", r"<DeepTutor 数据目录>")
+DEEPTUTOR_DIR = _env_path(
+    "HUB_DEEPTUTOR_DIR", _private("HUB_DEEPTUTOR_DIR", str(_home() / ".deeptutor" / "data"))
+)
+
+# ---------------------------------------------------------------- 派生：错题池 / 错题本
+# retest_reader.py 与 routers/ai.py 原来各自写死绝对路径，现在统一从这里派生。
+RETEST_POOL_JSON = _env_path(
+    "LH_RETEST_POOL", _private("LH_RETEST_POOL", str(HERMES_DIR / "mistake_concepts.json"))
+)
+RETEST_POOL_DOC = _env_path(
+    "LH_RETEST_POOL_DOC",
+    _private("LH_RETEST_POOL_DOC", str(OBSIDIAN_VAULT / "求职" / "错题知识点.md")),
+)
+HOMEWORK_WEAK = _env_path(
+    "HUB_HOMEWORK_WEAK",
+    _private("HUB_HOMEWORK_WEAK", str(_home() / "Documents" / "Obsidian" / "AI错题本" / "薄弱点分析.md")),
+)
 
 # ---------------------------------------------------------------- 访问令牌
 # 空 = 不改动既有链路：WORKBENCH_AUTH_TOKEN → settings.json → 首次非回环请求时

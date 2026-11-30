@@ -22,7 +22,7 @@ from pathlib import Path
 # 数据目录：**不写死，也不靠启动器设环境变量**（2026-11-28 评审 P1-3 的收尾）。
 #
 # 演进过程，留个记录：
-#   ① 最早硬编码 `<项目根>\server\data` —— 旧仓库名，换机器就静默起空库；
+#   ① 最早硬编码过 server/data 的绝对路径 —— 旧仓库名，换机器就静默起空库；
 #   ② 改成「vbs 里 sh.Environment("Process") 设 HUB_DATA_DIR」—— **不生效**：
 #      wscript 下那行既不报错也不抛异常，App 仍走缺省目录。隐蔽点在于
 #      知识点/错题账本在 Obsidian 与 hermes 目录（不走 DATA_DIR），所以复习页

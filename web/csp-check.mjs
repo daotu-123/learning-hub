@@ -12,7 +12,7 @@
  */
 import puppeteer from 'puppeteer-core'
 
-const BASE = process.argv[2] || 'http://10.0.0.1:8646'
+
 const USER = process.argv[3]
 const PASS = process.argv[4]
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'

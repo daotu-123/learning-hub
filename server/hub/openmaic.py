@@ -29,7 +29,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 # M1a：data 目录与 vault 根改由 config 单一来源（原为本文件硬编码）
-from config import DATA_DIR as DATA_DIR_ENV, OBSIDIAN_VAULT
+from config import DATA_DIR as DATA_DIR_ENV, OBSIDIAN_VAULT, private_path
 
 router = APIRouter(prefix="/api/hub/openmaic", tags=["openmaic"])
 
@@ -43,13 +43,13 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 DEFAULT_CFG = {
     "roots": [
         str(OBSIDIAN_VAULT),
-        r"<homework vault>",
-        r"<题库>",
+        private_path("HUB_OPENMAIC_ROOT_HOMEWORK", str(Path.home() / "Obsidian" / "depot" / "homework")),
+        private_path("HUB_OPENMAIC_ROOT_TIKU", str(Path.home() / "题库")),
     ],
-    "openmaic_dir": r"<openmaic>",
-    "setup_dir": r"<工具目录>\openmaic-setup",
-    "node": r"<agent 目录>\node\node.exe",
-    "pnpm": r"<工具目录>\pnpm\node_modules\pnpm\bin\pnpm.cjs",
+    "openmaic_dir": private_path("HUB_OPENMAIC_DIR", str(Path.home() / "openmaic")),
+    "setup_dir": private_path("HUB_OPENMAIC_SETUP_DIR", str(Path.home() / ".openmaic" / "setup")),
+    "node": private_path("HUB_OPENMAIC_NODE", ""),
+    "pnpm": private_path("HUB_OPENMAIC_PNPM", ""),
     "port": 3000,
     "relay_port": 8787,
     "max_chars": 50000,
@@ -203,8 +203,8 @@ def _start_service(wait_s: int = 150) -> dict:
         _spawn([node, cfg["pnpm"], script], cfg["openmaic_dir"],
                {
                    "NODE_OPTIONS": f"--require={Path(cfg['setup_dir']) / 'dns-pin.cjs'}",
-                   "npm_config_store_dir": "D:/agent/pnpm-store",
-                   "npm_config_cache_dir": "D:/agent/pnpm-cache",
+                   "npm_config_store_dir": str(Path.home() / ".pnpm-store"),
+                   "npm_config_cache_dir": str(Path.home() / ".pnpm-cache"),
                },
                f"app-{script}.log")
         started.append(f"app:{script}")

@@ -19,7 +19,7 @@
 tunnel: 00000000-0000-0000-0000-000000000000
 
 # cloudflared 凭据文件位置（tunnel create 时一起生成）。
-credentials-file: C:/Users/<user>/.cloudflared/00000000-0000-0000-0000-000000000000.json
+credentials-file: C:/LearningHub/deploy/.cloudflared/00000000-0000-0000-0000-000000000000.json
 
 #  ingress 规则：**顺序敏感**，第一条匹配即生效。
 #  所以 catch-all 必须放在最后。

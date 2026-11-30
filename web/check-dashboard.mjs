@@ -2,7 +2,7 @@
 import puppeteer from 'puppeteer-core'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8637'
-const OUT = process.argv[3] || '<工作区>/tmp/dashboard.png'
+const OUT = process.argv[3] || 'tmp/dashboard.png'
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] })

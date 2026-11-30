@@ -55,6 +55,6 @@ const review = await page.evaluate(() => {
 })
 console.log('— 复习 —')
 console.log(JSON.stringify(review, null, 2))
-await page.screenshot({ path: '<工作区>/tmp/review.png', fullPage: false })
+path: 'tmp/review.png'
 console.log('consoleErrors:', JSON.stringify(errors.slice(0, 5)))
 await browser.close()

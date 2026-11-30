@@ -3,9 +3,13 @@
 from PIL import Image
 import os
 
-SRC = r"c:\Users\Administrator\WorkBuddy\2026-10-12-12-31-36\generated-images\App_icon_design_for_a_study_pr_2026-10-17T05-49-57.png"
-OUT_DIR = r"<项目根>\exe"
-RES = r"<项目根>\hub-app\app\src\main\res"
+import config
+
+SRC = config.private_path("HUB_ICON_SRC", "")
+if not SRC:
+    raise SystemExit("HUB_ICON_SRC 未配置：在 server/local_paths.json 里指向母版 PNG")
+OUT_DIR = str(config.HUB_ROOT / "exe")
+RES = str(config.HUB_ROOT / "android" / "app" / "src" / "main" / "res")
 
 im = Image.open(SRC).convert("RGB")
 W, H = im.size

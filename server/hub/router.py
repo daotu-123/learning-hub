@@ -49,7 +49,7 @@ WALLPAPER_DIR.mkdir(parents=True, exist_ok=True)
 
 # 网页热更新源（单 App：web_dist/app 与 APK assets/www 同构；VERSION 为整数版本号）
 #
-# 2026-11-14 修：这里曾写死 <项目根>\server\web_dist。仓库搬家后该路径
+# 2026-11-14 修：这里曾写死旧仓库的 server/web_dist。仓库搬家后该路径
 # 不存在，_web_files() 直接返回 []，热更新清单变空（页面仍能开，因为静态托管走
 # config.HUB_ROOT），属于"只有热更新悄悄失效"的静默故障。改为跟随 HUB_ROOT。
 WEB_ROOT = Path(HUB_ROOT) / "server" / "web_dist"

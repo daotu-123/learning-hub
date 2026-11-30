@@ -141,7 +141,7 @@
 
 **问题**
 
-- `app_launcher.py` 仍将数据目录硬编码到旧路径 `<项目根>\server\data`。
+- `app_launcher.py` 仍将数据目录硬编码到旧路径 `<数据目录>`。
 - `main.py` 和 `hub/router.py` 在模块导入时创建数据目录，产生文件系统副作用。
 - 启动 smoke test 只隔离日志和浏览器替身，没有隔离数据根、vault 和 Hermes 路径。
 - 因此不能认定全套测试都只使用 `tmp_path`。

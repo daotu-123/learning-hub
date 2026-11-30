@@ -12,7 +12,7 @@
 
       - [ ] **【错题复测】题干**（连续答对 0/3 · 完成得 5 分）：答案
 
-- 状态机在 `<hermes 脚本目录>\\mistake_concepts.json`
+ - 状态机在 config.RETEST_POOL_JSON（hermes 的 mistake_concepts.json）
   （`daily_quiz_review.py` 的 POOL_JSON），规则逐条对齐：
     skipped → next_due += 1 天（不惩罚）
     correct → streak += 1；streak >= 3 → status=mastered + graduated；否则 next_due += 7 天
@@ -43,10 +43,8 @@ import config
 
 # ---------------------------------------------------------------- 可注入路径
 # 测试里 monkeypatch 这三个，别让它碰到真数据。
-POOL_JSON = Path(os.environ.get(
-    "LH_RETEST_POOL", r"<hermes 脚本目录>\mistake_concepts.json"))
-POOL_DOC = Path(os.environ.get(
-    "LH_RETEST_POOL_DOC", r"<vault>\求职\错题知识点.md"))
+POOL_JSON = Path(os.environ.get("LH_RETEST_POOL") or str(config.RETEST_POOL_JSON))
+POOL_DOC = Path(os.environ.get("LH_RETEST_POOL_DOC") or str(config.RETEST_POOL_DOC))
 SHEET_ROOT = Path(os.environ.get(
     "LH_RETEST_SHEET_ROOT", str(config.OBSIDIAN_VAULT / "总结&复习")))
 
@@ -337,7 +335,7 @@ def advance(concept: str, day: Optional[str] = None, correct: bool = True) -> Di
 
     - 结算日 = `day`（缺省今天）：错题池的 streak / next_due / last_retest_day 都按它算；
     - 回写目标 = 这条条目实际所在的那份文档（隔夜补做也能改对那一行）；
-    - 不写日记，只动 `mistake_concepts.json` + 那份复习文档 + 人读表。
+ - 状态机在 config.RETEST_POOL_JSON（hermes 的 mistake_concepts.json）
 
     返回 {"ok", "already", "source", "concept", "item", "sheet", "graduated"}
     """
@@ -455,7 +453,7 @@ def _render_pool_doc(pool: Dict) -> None:
     act = [it for it in pool.get("items", []) if it.get("status") == "active"]
     done = [it for it in pool.get("items", []) if it.get("status") != "active"]
     L = ["# 错题知识点（每日题组·自动批改）", "",
-         "> 由 `每日题组·答案批改` cron 维护（引擎：`<hermes 脚本目录>\\daily_quiz_review.py`）。",
+         "> 由 `每日题组·答案批改` cron 维护（引擎：hermes 的 daily_quiz_review.py）。",
          "> 规则：**未作答 / 答得不标准**的题 → 知识点入池 → 次日出现在**次日日记的「疑问及待办」**（当天要做的那张单子）→ 之后**每 7 天**复测一次；",
          "> **连续答对 %d 次**毕业；复测失败 → 3 天后加密再来。复测题写成 `- [ ] **【错题复测】…**`，答在该行后面（或标 ✅/❌）即可。" % GRADUATE_STREAK,
          "", "## 在册（未毕业 %d）" % len(act), ""]

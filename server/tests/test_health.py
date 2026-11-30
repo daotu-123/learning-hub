@@ -42,7 +42,7 @@ def test_ready_fails_when_usage_db_unreadable(client, monkeypatch, tmp_path):
     import health
 
     # 指向一个存在但**不是 SQLite 库**的文件：只读打开会直接失败。
-    # 2026-11-14 修：原先写死 <项目根>/server/data/settings.json，
+# 2026-11-14 修：原先写死开发机的 server/data/settings.json，
     # 仓库搬家后该文件不存在，而"文件不存在"按设计算就绪（首启），
     # 这条测试会静默退化成"断言 200 == 503"的假失败/假通过。
     bogus = tmp_path / "not-a-db.bin"

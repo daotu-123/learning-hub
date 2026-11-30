@@ -132,7 +132,7 @@ def safe_join(root, rel: str):
         Windows 上 `Path(root) / "/x"` 会**丢掉 root**，直接变成当前盘符根：
 
             Path(r"E:/…/web_dist/app") / "/agent/learning-hub/README.md"
-            -> WindowsPath('<项目根>/README.md')
+-> WindowsPath('<项目根>/README.md')
 
         而 `/app/*` 属于静态路径、不走鉴权 —— 于是同盘符下任意文件都能被
         未授权读取（实测 `/app//agent/learning-hub/server/data/settings.json` 直接 200）。

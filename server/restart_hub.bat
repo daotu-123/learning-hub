@@ -8,7 +8,7 @@ rem  ASCII only on purpose: CMD mangles non-ASCII batch content.
 rem ============================================================
 setlocal
 set "PORT=8637"
-set "VBS=<项目根>\server\workbench_server.vbs"
+set "VBS=%~dp0workbench_server.vbs"
 set "PING=%SystemRoot%\System32\ping.exe"
 
 echo [1/2] Stopping old service on port %PORT% ...

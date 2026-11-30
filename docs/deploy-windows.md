@@ -153,7 +153,7 @@ cd <项目根>\deploy
           https://login.tailscale.com/f/funnel?node=<你的节点ID>
    ```
 
-   本机的实际链接是 `https://login.tailscale.com/f/funnel?node=<节点ID>`
+   本机的实际链接是 `https://login.tailscale.com/f/funnel?node=<你的节点ID>`
    —— 节点 ID 因机而异，以 CLI 当时打印的为准。
 
 **开通后开通隧道：**
@@ -163,7 +163,7 @@ tailscale funnel --bg 8637
 tailscale funnel status
 ```
 
-访问地址形如 `https://<tailnet>.<tailnet>.ts.net`
+访问地址形如 `https://<tailnet>.ts.net`
 （`<tailnet>` 来自 `tailscale status --json` 的 `MagicDNSSuffix`，
 本机是 `tail80a359.ts.net`）。
 
