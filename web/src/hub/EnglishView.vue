@@ -90,8 +90,21 @@
       </div>
       <div v-if="trans[curTrans]" class="en-trans-body">
         <div v-if="trans[curTrans].images.length" class="en-trans-imgs">
-          <figure v-for="img in trans[curTrans].images" :key="img" class="en-trans-img">
-            <img :src="imgUrl(img)" loading="lazy" :alt="img" @click="zoom = imgUrl(img)">
+          <figure
+            v-for="img in trans[curTrans].images"
+            :key="img"
+            class="en-trans-img"
+            :class="{ broken: brokenImgs[img] }"
+            @click="!brokenImgs[img] && (zoom = imgUrl(img))"
+          >
+            <img
+              v-if="!brokenImgs[img]"
+              :src="imgUrl(img)"
+              loading="lazy"
+              :alt="img"
+              @error="brokenImgs[img] = true"
+            >
+            <div v-else class="en-trans-broken">图挂了<br><span>{{ img }}</span></div>
           </figure>
         </div>
         <pre v-else class="en-trans-text">{{ trans[curTrans].text }}</pre>
@@ -105,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { apiHub, showToast, reviewDone } from './hubStore'
 
 defineOptions({ name: 'EnglishView' })
@@ -124,6 +137,7 @@ const wFilter = ref<'due' | 'all' | 'done'>('due')
 const trans = ref<any[]>([])
 const curTrans = ref(0)
 const zoom = ref('')
+const brokenImgs = reactive<Record<string, boolean>>({})
 
 const wordsDone = computed(() => words.value.filter((w: any) => w.ext && w.ext.done).length)
 
@@ -255,9 +269,29 @@ onMounted(load)
   font-family: inherit; font-size: 12px; color: var(--fg); transition: all .15s;
 }
 .en-trans-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-.en-trans-imgs { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-.en-trans-img { margin: 0; border-radius: 8px; overflow: hidden; border: 1px solid rgba(37, 74, 52, .1); cursor: zoom-in; }
-.en-trans-img img { display: block; width: 100%; }
+.en-trans-imgs {
+  display: grid; gap: 10px;
+  /* 翻译是手写拍照，横版居多：给宽一点的格子，别缩到看不清 */
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.en-trans-img {
+  margin: 0; border-radius: 8px; overflow: hidden;
+  border: 1px solid rgba(37, 74, 52, .1); cursor: zoom-in;
+  /* 固定比例：图片没加载出来时格子也不会被 alt 长文件名撑成一条 */
+  aspect-ratio: 4 / 3;
+  background: rgba(37, 74, 52, .03);
+  display: flex; align-items: center; justify-content: center;
+}
+.en-trans-img img {
+  display: block; width: 100%; height: 100%;
+  object-fit: contain;      /* 翻译图要看全，不裁 */
+  background: #fff;
+}
+.en-trans-img.broken { cursor: default; }
+.en-trans-broken {
+  font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.6; padding: 10px;
+}
+.en-trans-broken span { font-size: 10px; opacity: .7; word-break: break-all; }
 .en-trans-text { white-space: pre-wrap; font-size: 12.5px; line-height: 1.6; margin: 0; }
 
 .en-zoom {
