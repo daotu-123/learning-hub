@@ -58,9 +58,11 @@
               <td class="dw-word">{{ w.word }}</td>
               <td class="dw-cn">
                 <input
-                  class="dw-input"
+                  class="dw-input wrong-input"
+                  :data-idx="i"
                   :value="practice[w.word] ? practice[w.word].cn : ''"
                   placeholder="填中文…"
+                  @keydown.enter.prevent="onEnter(w.word, ($event.target as HTMLInputElement).value, i)"
                   @change="saveCn(w.word, ($event.target as HTMLInputElement).value)"
                 >
               </td>
@@ -205,6 +207,16 @@ function openInObsidian(t: any) {
   } catch (e) {
     showToast('没打开：' + url)
   }
+}
+
+/** 回车：先把这一格存下来，再跳到下一行（最后一格就收键盘）。
+ *  不先存就跳，`change` 事件虽然也会触发，但顺序取决于浏览器 —— 显式存一下更稳。 */
+async function onEnter(word: string, val: string, i: number) {
+  await saveCn(word, val)
+  const inputs = document.querySelectorAll<HTMLInputElement>('.wrong-input')
+  const next = inputs[i + 1]
+  if (next) next.focus()
+  else (document.activeElement as HTMLElement | null)?.blur()
 }
 
 /** 一键判卷：把填了中文的词交给服务端调 DeepSeek 判对错。 */
