@@ -24,7 +24,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from common import md5_text, month_dir_name, today_iso
+from common import md5_text, month_dir_name, today_iso, atomic_write
 from config import DEEPTUTOR_DIR, OBSIDIAN_VAULT
 
 router = APIRouter(tags=["docs"])
@@ -67,7 +67,7 @@ def write_diary(date_str: str, content: str) -> Path:
     month_dir = DIARY_ROOT / month_dir_name(d)
     month_dir.mkdir(parents=True, exist_ok=True)
     p = month_dir / f"{date_str}.md"
-    p.write_text(content, encoding="utf-8")
+    atomic_write(p, content.encode("utf-8"))
     return p
 
 
@@ -112,7 +112,7 @@ def doc_write(dtype: str, key: str, content: str) -> Path:
     if p is None:
         raise HTTPException(status_code=400, detail="文档类型或标识不合法")
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(content, encoding="utf-8")
+    atomic_write(p, content.encode("utf-8"))
     return p
 
 
@@ -219,7 +219,7 @@ def daily_report_post(r: DailyReport):
         raise HTTPException(status_code=400, detail="日期格式错误")
     p = OBSIDIAN_VAULT / "工作台日报" / f"{d.isoformat()}.md"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(r.content, encoding="utf-8")
+    atomic_write(p, r.content.encode("utf-8"))
     return {"ok": True, "path": str(p), "mtime": p.stat().st_mtime}
 
 

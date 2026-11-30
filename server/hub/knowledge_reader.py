@@ -520,10 +520,26 @@ def advance(text: str, today: Optional[str] = None, correct: bool = True) -> Tup
     hit = None
     already = False
     k_target = _key(target)
-    for it in book.get("items", []):
-        name = str(it.get("text", ""))
-        if not (target == name or (target and target in name) or (k_target and k_target == _key(name))):
-            continue
+
+    # 2026-11-30 工程档案 CR-006：原来三个条件取「或」，`target in name` 那一条
+    # 会让子串匹配**命中第一条就 break** —— 题干互相包含时改错条目。
+    # 现在两轮选，且每轮都要求**唯一**：
+    #   ① 键相等（首段题干）；
+    #   ② 唯一子串（如「公差配合」对「错题-公差配合」）。
+    # 0 条或 >1 条都不动 —— 宁可不改，也不改错。
+    items = book.get("items", [])
+    chosen = []
+    exact = [it for it in items if k_target and _key(str(it.get("text", ""))) == k_target]
+    if len(exact) == 1:
+        chosen = exact
+    else:
+        loose = [it for it in items
+                 if target == str(it.get("text", ""))
+                 or (target and target in str(it.get("text", "")))]
+        if len(loose) == 1:
+            chosen = loose
+
+    for it in chosen:
         if str(it.get("last_review") or "")[:10] == day:
             already = True
             hit = it

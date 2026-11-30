@@ -94,7 +94,10 @@ def _save_cfg(patch: dict) -> dict:
     cur = dict(s.get("openmaic", {}))
     cur.update(patch)
     s["openmaic"] = cur
-    SETTINGS_JSON.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 2026-11-30 工程档案 CR-003：`settings.json` 是全局配置，**必须走统一写入口**。
+    # 原来直接 write_text —— 非原子（写一半崩了就是半截 JSON）+ 无锁（并发互相覆盖）。
+    from common import save_settings as _save_settings
+    _save_settings(s)
     return _cfg()
 
 

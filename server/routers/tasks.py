@@ -14,7 +14,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from common import parse_frontmatter, touch_modified
+from common import parse_frontmatter, touch_modified, atomic_write
 from config import OBSIDIAN_VAULT
 
 router = APIRouter(tags=["tasks"])
@@ -87,7 +87,7 @@ def task_add(a: TaskAdd):
         "  - task\n"
         "---\n\n"
     )
-    p.write_text(content, encoding="utf-8")
+    atomic_write(p, content.encode("utf-8"))
     return {"ok": True, "task": parse_task_file(p)}
 
 
@@ -124,5 +124,5 @@ def task_patch(upd: TaskPatch):
         text = touch_modified(text)
     else:
         raise HTTPException(status_code=400, detail="未知操作")
-    p.write_text(text, encoding="utf-8")
+    atomic_write(p, text.encode("utf-8"))
     return {"ok": True, "task": parse_task_file(p)}

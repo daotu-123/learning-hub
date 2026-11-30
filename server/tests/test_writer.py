@@ -182,3 +182,30 @@ def test_review_done_rejects_bad_concept(env):
         w.review_done("")
     with pytest.raises(w.HubWriteError):
         w.review_done("x" * 201)
+
+def test_advance_picks_exact_not_first_substring(env):
+    """CR-006：题干互相包含时不许「命中第一条就改」。
+
+    队列里同时有「公差配合」和「错题-公差配合」，点 `公差配合` 必须改**精确那条**，
+    不能因为遍历顺序把「错题-公差配合」改了。
+    """
+    # 注意：`_queue()` 是**整份覆盖写**，连调两次只会留下最后一条 —— 这里一次写两条。
+    env["queue"].write_text(json.dumps({"items": [
+        {"concept": "错题-公差配合", "status": "active", "interval_days": 7, "reviews": 0},
+        {"concept": "公差配合", "status": "active", "interval_days": 7, "reviews": 0},
+    ]}, ensure_ascii=False), encoding="utf-8")
+
+    r = w.review_done("公差配合")
+    assert r["item"] is not None, "精确那条应当被命中"
+    assert r["item"]["concept"] == "公差配合", "改错了条目：%r" % r["item"]["concept"]
+
+
+def test_advance_ambiguous_does_not_touch_anything(env):
+    """两条都能子串命中、又没有精确匹配时 → 一律不动（宁可不改也不改错）。"""
+    env["queue"].write_text(json.dumps({"items": [
+        {"concept": "公差配合-甲", "status": "active", "interval_days": 7, "reviews": 0},
+        {"concept": "公差配合-乙", "status": "active", "interval_days": 7, "reviews": 0},
+    ]}, ensure_ascii=False), encoding="utf-8")
+
+    r = w.review_done("公差配合")
+    assert r["item"] is None, "有歧义时不该命中任何一条"

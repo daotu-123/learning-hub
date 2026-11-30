@@ -138,12 +138,31 @@ def _advance_review_item(concept: str, today: datetime.date, correct: bool = Tru
     q = json.loads(REVIEW_QUEUE.read_text(encoding="utf-8"))
     hit = None
     already = False
-    for it in q.get("items", []):
-        if it.get("status") != "active":
-            continue
-        name = it.get("concept", "")
-        if not (concept == name or (concept and concept in name)):
-            continue
+    # 2026-11-30 工程档案 CR-006：原来用 `concept in name` 子串匹配、命中第一条就 break，
+    # 题干互相包含时会**改错条目**（明明点 B 却改了 A）。现在分两轮选，既不错改也不漏：
+    #   ① 键相等（`_key` = 首段题干，去挖空符与序号）—— 最可信，但要**唯一**才认；
+    #   ② 唯一子串 —— 只有「恰好一条」时才认（如「公差配合」对「错题-公差配合」）。
+    # 两轮都是 0 条或 >1 条时**一律不动**，宁可让用户再点一次，也不改错。
+    def _pick(items):
+        try:
+            from . import knowledge_reader as _kr
+        except Exception:  # noqa: BLE001
+            _kr = None
+        if _kr is not None:
+            try:
+                want = _kr._key(concept)
+                exact = [x for x in items if _kr._key(x.get("concept", "")) == want]
+                if len(exact) == 1:
+                    return exact
+            except Exception:  # noqa: BLE001
+                pass
+        loose = [x for x in items
+                 if concept == x.get("concept", "")
+                 or (concept and concept in x.get("concept", ""))]
+        return loose if len(loose) == 1 else []
+
+    active = [it for it in q.get("items", []) if it.get("status") == "active"]
+    for it in _pick(active):
         if it.get("last_review_day") == today.isoformat():
             already = True
             hit = it
@@ -154,6 +173,7 @@ def _advance_review_item(concept: str, today: datetime.date, correct: bool = Tru
         it["next_review"] = srs.due_of(it)
         hit = it
         break
+
     if hit and not already:
         _backup(REVIEW_QUEUE)
         atomic_write(REVIEW_QUEUE, json.dumps(q, ensure_ascii=False, indent=1))
