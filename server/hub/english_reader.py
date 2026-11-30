@@ -105,6 +105,46 @@ def wrong_words(today: str = "", limit: int = 60) -> Dict:
     }
 
 
+def _vault_of(path: Path) -> tuple:
+    """这个文件属于 Obsidian 的哪个 vault，以及它在 vault 内的相对路径。
+
+    为什么不用「往上找 `.obsidian`」：`E:/obsidian` 是 junction，
+    `depot/homework` 字面路径下也有 `.obsidian`，往上找会先撞到它，
+    算出来 vault 名是 `homework` —— 但 Obsidian 里登记的 vault 叫 **`depot-homework`**。
+    `obsidian://` 只认登记名，所以直接读 Obsidian 自己的 vault 清单。
+    """
+    import json as _json
+    import os as _os
+
+    try:
+        resolved = path.resolve()
+    except Exception:  # noqa: BLE001
+        resolved = path
+    best = ("", path.name)
+    oj = Path(_os.environ.get("APPDATA", "")) / "obsidian" / "obsidian.json"
+    if not oj.exists():
+        return best
+    try:
+        data = _json.loads(oj.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return best
+    for v in (data.get("vaults") or {}).values():
+        root = Path(str(v.get("path") or ""))
+        try:
+            rroot = root.resolve()
+        except Exception:  # noqa: BLE001
+            continue
+        try:
+            rel = resolved.relative_to(rroot)
+        except ValueError:
+            continue
+        # 多个 vault 嵌套时取最深的那个
+        if len(str(rroot)) > len(str(best[0])) and best[0]:
+            continue
+        best = (root.name, str(rel).replace("\\", "/"))
+    return best
+
+
 def translation_latest(days: int = 7) -> Dict:
     """最近几篇翻译（`英语翻译/` 下按文件名 `YY.M.D.md` 排序）。
 
@@ -134,11 +174,17 @@ def translation_latest(days: int = 7) -> Dict:
             text = p.read_text(encoding="utf-8", errors="ignore")
         except Exception:  # noqa: BLE001
             continue
+        # obsidian:// 跳转需要「vault 名 + vault 内相对路径」。
+        # 翻译在独立 vault `depot-homework` 里（`E:\obsidian-vaults\depot-homework`），
+        # 不是主 vault —— 所以这里现算，不写死。
+        vault_name, rel = _vault_of(p)
         out.append({
             "name": p.name,
             "date": iso,
             "text": text[:4000],
             "images": re.findall(r"!\[\[([^\]]+)\]\]", text)[:12],
+            "vault": vault_name,
+            "rel": rel,
         })
         if len(out) >= days:
             break

@@ -36,7 +36,12 @@
   <div class="card">
     <div class="card-head">
       <span>错词新卷</span>
-      <span class="tag">{{ wrongDue }} 个该重考 / 共 {{ wrongTotal }}</span>
+      <span class="head-right">
+        <button class="grade-btn" :disabled="grading || !filledCount" @click="doGrade">
+          {{ grading ? '判卷中…' : `一键判卷（${filledCount} 个已填）` }}
+        </button>
+        <span class="tag">{{ wrongDue }} 个该重考 / 共 {{ wrongTotal }}</span>
+      </span>
     </div>
     <div v-if="!wrongItems.length" class="empty">错词本是空的 🎉</div>
     <template v-else>
@@ -71,45 +76,30 @@
     </template>
   </div>
 
-  <!-- ③ 今日翻译 -->
+  <!-- ③ 翻译安排：一个跳转按钮就够了（2026-11-30 主人：「给个跳转的按钮就行」） -->
   <div class="card">
     <div class="card-head">
       <span>翻译安排</span>
       <span class="tag">{{ trans.length ? trans[0].date + ' 最近' : '暂无' }}</span>
     </div>
-    <div v-if="!trans.length" class="empty">还没找到翻译作业<br><span style="font-size:11.5px">放一份到 `depot/homework/英语/英语翻译/` 即可</span></div>
-    <template v-else>
-      <div class="en-trans-tabs">
-        <button
-          v-for="(t, i) in trans"
-          :key="t.name"
-          class="en-trans-tab"
-          :class="{ active: curTrans === i }"
-          @click="curTrans = i"
-        >{{ t.date || t.name }}</button>
-      </div>
-      <div v-if="trans[curTrans]" class="en-trans-body">
-        <div v-if="trans[curTrans].images.length" class="en-trans-imgs">
-          <figure
-            v-for="img in trans[curTrans].images"
-            :key="img"
-            class="en-trans-img"
-            :class="{ broken: brokenImgs[img] }"
-            @click="!brokenImgs[img] && (zoom = imgUrl(img))"
-          >
-            <img
-              v-if="!brokenImgs[img]"
-              :src="imgUrl(img)"
-              loading="lazy"
-              :alt="img"
-              @error="brokenImgs[img] = true"
-            >
-            <div v-else class="en-trans-broken">图挂了<br><span>{{ img }}</span></div>
-          </figure>
-        </div>
-        <pre v-else class="en-trans-text">{{ trans[curTrans].text }}</pre>
-      </div>
-    </template>
+    <div v-if="!trans.length" class="empty">
+      还没找到翻译作业<br><span style="font-size:11.5px">放一份到 `depot/homework/英语/英语翻译/` 即可</span>
+    </div>
+    <div v-else class="trans-list">
+      <a
+        v-for="t in trans"
+        :key="t.name"
+        class="trans-link"
+        :href="obsidianUrl(t)"
+        @click.prevent="openInObsidian(t)"
+      >
+        <span class="trans-ico">↗</span>
+        <span class="trans-date">{{ t.date || t.name }}</span>
+        <span class="trans-name">{{ t.name }}</span>
+        <span v-if="t.images && t.images.length" class="trans-imgs">{{ t.images.length }} 张图</span>
+      </a>
+    </div>
+    <div class="scroll-hint">点条目在 Obsidian 里打开那篇翻译 · vault `depot-homework`</div>
   </div>
 
   <div v-if="zoom" class="en-zoom" @click="zoom = ''">
@@ -134,6 +124,11 @@ const wrongTotal = ref(0)
 const wrongDue = ref(0)
 const practice = ref<Record<string, any>>({})
 const wFilter = ref<'due' | 'all' | 'done'>('due')
+const grading = ref(false)
+
+/** 填了中文（且不是占位）的词数 —— 一键判卷只判这些。 */
+const filledCount = computed(() =>
+  Object.values(practice.value || {}).filter((r: any) => String(r && r.cn || '').trim()).length)
 const trans = ref<any[]>([])
 const curTrans = ref(0)
 const zoom = ref('')
@@ -191,6 +186,45 @@ async function load() {
     trans.value = (j.translation && j.translation.items) || []
   } catch (e: any) {
     showToast('读英语数据失败：' + (e && e.message ? e.message : ''))
+  }
+}
+
+/** 拼 Obsidian 的跳转 URI：vault 名 + vault 内相对路径。 */
+function obsidianUrl(t: any): string {
+  const v = encodeURIComponent(String(t.vault || ''))
+  const f = encodeURIComponent(String(t.rel || t.name || ''))
+  return `obsidian://open?vault=${v}&file=${f}`
+}
+
+/** 点按钮 → 交给系统协议处理器打开 Obsidian。 */
+function openInObsidian(t: any) {
+  const url = obsidianUrl(t)
+  try {
+    window.location.href = url
+    showToast('正在 Obsidian 里打开…')
+  } catch (e) {
+    showToast('没打开：' + url)
+  }
+}
+
+/** 一键判卷：把填了中文的词交给服务端调 DeepSeek 判对错。 */
+async function doGrade() {
+  if (grading.value) return
+  grading.value = true
+  try {
+    const j: any = await apiHub('/english/grade', { method: 'POST', body: '{}' })
+    if (j && j.ok) {
+      showToast(`判完：对 ${j.correct} / 错 ${j.wrong}${j.skipped ? `，跳过 ${j.skipped} 个没填` : ''}`)
+      await load()
+    } else if (j && j.reason === 'nothing_to_grade') {
+      showToast('先给几个词填上中文再判')
+    } else {
+      showToast('判卷没成功：' + ((j && (j.detail || (j.errors || [])[0])) || '服务端拒绝了'))
+    }
+  } catch (e: any) {
+    showToast('判卷失败：' + (e && e.message ? e.message : ''))
+  } finally {
+    grading.value = false
   }
 }
 
@@ -344,4 +378,31 @@ onMounted(load)
 .dw-judge.miss:hover, .dw-judge.miss.on { border-color: #b4543c; color: #fff; background: #b4543c; }
 .dw-judge.done:hover, .dw-judge.done.on { border-color: var(--primary); color: #fff; background: var(--primary); }
 .dw-table td.dw-mark { width: 72px; text-align: center; white-space: nowrap; }
+
+/* 翻译安排：一行一篇的跳转按钮 */
+.trans-list { display: flex; flex-direction: column; gap: 6px; }
+.trans-link {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 11px; border-radius: 9px;
+  border: 1px solid rgba(37, 74, 52, .12); background: rgba(255, 255, 255, .55);
+  text-decoration: none; color: var(--fg); transition: all .15s;
+}
+.trans-link:hover { border-color: var(--primary); background: rgba(63, 145, 96, .07); }
+.trans-ico {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(63, 145, 96, .12); color: var(--primary); font-size: 12px;
+}
+.trans-date { flex-shrink: 0; font-weight: 600; font-size: 13px; min-width: 96px; }
+.trans-name { flex: 1; color: var(--muted); font-size: 12px; }
+.trans-imgs { flex-shrink: 0; font-size: 10.5px; color: var(--muted); }
+
+.head-right { display: inline-flex; align-items: center; gap: 10px; }
+.grade-btn {
+  border: 1px solid var(--primary); background: var(--primary); color: #fff;
+  border-radius: 999px; cursor: pointer; padding: 4px 13px;
+  font-family: inherit; font-size: 12px; transition: all .15s;
+}
+.grade-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.grade-btn:disabled { opacity: .45; cursor: default; border-color: rgba(37, 74, 52, .2); background: transparent; color: var(--muted); }
 </style>

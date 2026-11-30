@@ -32,6 +32,7 @@ from . import extra_reader as er
 from . import answer_editor as ae
 from . import plan_reader as pr
 from . import english_reader as en
+from . import word_grader as wg
 from . import srs
 from . import writer as wr
 
@@ -448,6 +449,17 @@ class WordPracticeIn(BaseModel):
     cn: str = ""
     ok: Optional[bool] = None
 
+
+@router.post("/english/grade")
+def hub_english_grade():
+    """一键判卷：把错词表里填了中文的词交给 DeepSeek 判对错（2026-11-30）。
+
+    只判**已经填了中文**的词（没填的跳过）；判完写回 `word_practice.json` 的 `ok`，
+    不动 Obsidian 的错词本。
+    """
+    practice = en.practice_get()
+    words = [{"word": w, "cn": (v or {}).get("cn", "")} for w, v in practice.items()]
+    return wg.grade(words)
 
 @router.post("/english/practice")
 def hub_english_practice(body: WordPracticeIn):
