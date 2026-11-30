@@ -150,7 +150,8 @@ def summary() -> Dict:
     from . import extra_reader as er
     words = [r for r in er.items() if r.get("kind") == "word"]
     return {
-        "words_today": words,
+        "words_today": words,          # 复习单 ext 段那 15 个（可打勾回写）
+        "diary": diary_words(),        # 日记里的单词复习表（带中文 + 批改，只读）
         "wrong": wrong_words(),
         "translation": translation_latest(5),
     }
@@ -252,3 +253,67 @@ def videos() -> List[Dict]:
 
 def info() -> Dict:
     return {"articles": articles(), "videos": videos()}
+
+# ---------------------------------------------------------------- 日记里的单词复习表（2026-11-30）
+# 主人：「英语单词复习的格式参考日记里的」。
+# 日记里是 `<!-- word-review:start -->` 段内的一张表，**两组并排**（单词|中文|批改 ×2）：
+#     | (given that) | 鉴于 |  | (make it) | 做 |  |
+#     | (clinical)   | ？（正：临床的） | ❌ | (consumption) | 消耗量 | ✅ |
+# 中文列写 `？（正：xxx）` 是主人自己的错题正解写法，原样保留给前端显示。
+WORD_SEG = re.compile(r"<!--\s*word-review:start\s*-->(.*?)<!--\s*word-review:end\s*-->", re.S)
+HEAD_TITLE = re.compile(r"^###\s*📖\s*单词复习\s*[（(]([^）)]*)[）)]", re.M)
+
+
+def diary_words(date: str = "") -> Dict:
+    """读某天日记里的单词复习表。
+
+    返回 `{date, title, items:[{word, cn, mark}], counts:{all, ok, bad, blank}}`。
+    **只读** —— 中枢从不写日记（2026-11-23 那次事故的教训）。
+    """
+    day = date or datetime.date.today().isoformat()
+    try:
+        d = datetime.date.fromisoformat(day)
+    except ValueError:
+        d = datetime.date.today()
+        day = d.isoformat()
+    root = vault() / "日记"
+    cand = list(root.rglob(f"{day}.md")) if root.exists() else []
+    if not cand:
+        return {"date": day, "title": "", "items": [], "counts": {"all": 0, "ok": 0, "bad": 0, "blank": 0},
+                "reason": "no_diary"}
+    text = cand[0].read_text(encoding="utf-8", errors="ignore")
+
+    m = WORD_SEG.search(text)
+    if not m:
+        return {"date": day, "title": "", "items": [], "counts": {"all": 0, "ok": 0, "bad": 0, "blank": 0},
+                "reason": "no_segment"}
+    seg = m.group(1)
+    tm = HEAD_TITLE.search(seg)
+    title = tm.group(1).strip() if tm else ""
+
+    items: List[Dict] = []
+    for line in seg.split("\n"):
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        # 两组并排：每 3 个一单元
+        for base in range(0, len(cells) - 2, 3):
+            word = cells[base].strip("*").strip()
+            cn = cells[base + 1].strip()
+            mark = cells[base + 2].strip()
+            if not word or word in ("单词",) or set(word) <= set(":- "):
+                continue
+            # `(given that)` → `given that`（括号只是日记里的排版）
+            plain_word = word[1:-1].strip() if word.startswith("(") and word.endswith(")") else word
+            items.append({"word": plain_word, "cn": cn, "mark": mark})
+
+    ok = sum(1 for x in items if "✅" in x["mark"])
+    bad = sum(1 for x in items if "❌" in x["mark"])
+    blank = len(items) - ok - bad
+    return {
+        "date": day,
+        "title": title,
+        "items": items,
+        "counts": {"all": len(items), "ok": ok, "bad": bad, "blank": blank},
+    }
