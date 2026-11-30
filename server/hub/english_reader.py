@@ -153,6 +153,7 @@ def summary() -> Dict:
         "words_today": words,          # 复习单 ext 段那 15 个（可打勾回写）
         "diary": diary_words(),        # 日记里的单词复习表（带中文 + 批改，只读）
         "wrong": wrong_words(),
+        "practice": practice_get(),      # 错词练习：{word: {cn, ok}}
         "translation": translation_latest(5),
     }
 
@@ -317,3 +318,53 @@ def diary_words(date: str = "") -> Dict:
         "items": items,
         "counts": {"all": len(items), "ok": ok, "bad": bad, "blank": blank},
     }
+
+# ---------------------------------------------------------------- 错词练习（2026-11-30）
+# 主人：「这个错题组卷只在学习中枢这里，样式和原先的单词复习一样，单词-翻译空-正误空」
+#
+# 所以错词本那张表**不动**（它是 hermes 生成的，结构不能手改），
+# 中枢自己存一份「今天练到哪儿了」：
+#     { "2026-11-30": { "wimp": {"cn": "懦弱的人", "ok": true}, ... } }
+# 落在 DATA_DIR（中枢自己的数据目录），和 Obsidian 完全隔离。
+PRACTICE_JSON = lambda: Path(config.DATA_DIR) / "word_practice.json"  # noqa: E731
+
+
+def _practice_load() -> Dict:
+    import json
+    p = PRACTICE_JSON()
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def practice_get(date: str = "") -> Dict:
+    """某天的练习记录 `{word: {cn, ok}}`。"""
+    day = date or datetime.date.today().isoformat()
+    return (_practice_load().get(day) or {})
+
+
+def practice_set(date: str, word: str, cn: str = "", ok=None) -> Dict:
+    """写一条练习记录（只写中枢本地，不碰 Obsidian）。"""
+    import json
+    from common import atomic_write
+
+    day = date or datetime.date.today().isoformat()
+    word = (word or "").strip()
+    if not word:
+        return {"ok": False, "reason": "empty"}
+    data = _practice_load()
+    bucket = data.setdefault(day, {})
+    rec = bucket.setdefault(word, {})
+    if cn is not None:
+        rec["cn"] = str(cn)[:200]
+    if ok is not None:
+        rec["ok"] = bool(ok)
+    # 只留最近 30 天，别让文件无限长
+    if len(data) > 30:
+        for k in sorted(data.keys())[:-30]:
+            data.pop(k, None)
+    atomic_write(PRACTICE_JSON(), json.dumps(data, ensure_ascii=False, indent=1))
+    return {"ok": True, "date": day, "word": word, "record": rec}

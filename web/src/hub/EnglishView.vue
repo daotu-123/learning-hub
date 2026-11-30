@@ -32,25 +32,43 @@
     </template>
   </div>
 
-  <!-- ② 错词新卷：今天该重考的词，向下排列 -->
+  <!-- ② 错词新卷：样式同单词复习（单词 | 中文 | 正误），中文和正误留白给主人填 -->
   <div class="card">
     <div class="card-head">
       <span>错词新卷</span>
       <span class="tag">{{ wrongDue }} 个该重考 / 共 {{ wrongTotal }}</span>
     </div>
     <div v-if="!wrongItems.length" class="empty">错词本是空的 🎉</div>
-    <div v-else class="scroll-area" style="max-height:40vh">
-      <div v-for="(it, i) in wrongItems" :key="i" class="en-wrong" :class="{ due: it.due }">
-        <span class="en-wrong-word">{{ it.word }}</span>
-        <span class="en-wrong-meta">
-          连对 <b>{{ it.streak }}</b>/3 · 错 <b>{{ it.wrong }}</b> 次
-          <template v-if="it.due"> · <em>今天该考</em></template>
-          <template v-else> · 下次 {{ it.next }}</template>
-        </span>
-        <span class="en-wrong-progress">{{ bar(it.streak) }}</span>
+    <template v-else>
+      <div class="dw-filter">
+        <button class="dw-chip" :class="{ active: wFilter === 'due' }" @click="wFilter = 'due'">该重考 {{ wrongDue }}</button>
+        <button class="dw-chip" :class="{ active: wFilter === 'all' }" @click="wFilter = 'all'">全部 {{ wrongTotal }}</button>
+        <button class="dw-chip ok" :class="{ active: wFilter === 'done' }" @click="wFilter = 'done'">已练 {{ practicedCount }}</button>
       </div>
-    </div>
-    <div class="scroll-hint">来自 `英语/单词错词本.md`（hermes 每天 08:30 更新）· 连对 3 次自动消除</div>
+      <div class="dw-wrap scroll-area" style="max-height:44vh">
+        <table class="dw-table">
+          <thead><tr><th>单词</th><th>中文</th><th class="dw-mark">正误</th></tr></thead>
+          <tbody>
+            <tr v-for="(w, i) in wrongShown" :key="w.word + i" :class="{ bad: practice[w.word] && practice[w.word].ok === false, ok: practice[w.word] && practice[w.word].ok === true }">
+              <td class="dw-word">{{ w.word }}</td>
+              <td class="dw-cn">
+                <input
+                  class="dw-input"
+                  :value="practice[w.word] ? practice[w.word].cn : ''"
+                  placeholder="填中文…"
+                  @change="saveCn(w.word, ($event.target as HTMLInputElement).value)"
+                >
+              </td>
+              <td class="dw-mark">
+                <button class="dw-judge miss" :class="{ on: practice[w.word] && practice[w.word].ok === false }" @click="judgeWord(w.word, false)">✗</button>
+                <button class="dw-judge done" :class="{ on: practice[w.word] && practice[w.word].ok === true }" @click="judgeWord(w.word, true)">✓</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="scroll-hint">只在学习中枢里练 · 填的中文与正误存本机（`word_practice.json`），不改 Obsidian 的错词本</div>
+    </template>
   </div>
 
   <!-- ③ 今日翻译 -->
@@ -101,6 +119,8 @@ const dwFilter = ref<'all' | 'bad' | 'blank' | 'ok'>('all')
 const wrongItems = ref<any[]>([])
 const wrongTotal = ref(0)
 const wrongDue = ref(0)
+const practice = ref<Record<string, any>>({})
+const wFilter = ref<'due' | 'all' | 'done'>('due')
 const trans = ref<any[]>([])
 const curTrans = ref(0)
 const zoom = ref('')
@@ -108,6 +128,16 @@ const zoom = ref('')
 const wordsDone = computed(() => words.value.filter((w: any) => w.ext && w.ext.done).length)
 
 /** 按筛选过滤日记单词；「全部」时把「错」的排前面（那是今天该重点看的）。 */
+const practicedCount = computed(() => Object.keys(practice.value || {}).length)
+
+/** 错词筛选：该重考 / 全部 / 已练。 */
+const wrongShown = computed(() => {
+  const all = wrongItems.value
+  if (wFilter.value === 'all') return all
+  if (wFilter.value === 'done') return all.filter((w: any) => practice.value[w.word])
+  return all.filter((w: any) => w.due)
+})
+
 const diaryShown = computed(() => {
   const all = diaryItems.value
   if (dwFilter.value === 'bad') return all.filter((w: any) => String(w.mark).includes('❌'))
@@ -126,7 +156,9 @@ function bar(streak: number): string {
 
 /** Obsidian 的 `![[xxx.png]]` → 走 `/img/` 静态服务（服务端已有这个路由）。 */
 function imgUrl(name: string): string {
-  return '/img/' + encodeURI(name)
+  // 翻译作业的图片在 `depot/homework/英语/英语翻译/`，不在 vault 里 ——
+  // `/img/` 只服务 vault，所以走专门的 `/api/hub/trans-img/`。
+  return '/api/hub/trans-img/' + encodeURIComponent(name)
 }
 
 async function load() {
@@ -141,9 +173,36 @@ async function load() {
     wrongItems.value = (j.wrong && j.wrong.items) || []
     wrongTotal.value = (j.wrong && j.wrong.counts && j.wrong.counts.total) || 0
     wrongDue.value = (j.wrong && j.wrong.counts && j.wrong.counts.due) || 0
+    practice.value = j.practice || {}
     trans.value = (j.translation && j.translation.items) || []
   } catch (e: any) {
     showToast('读英语数据失败：' + (e && e.message ? e.message : ''))
+  }
+}
+
+/** 存中文（只写中枢本地，不改 Obsidian）。 */
+async function saveCn(word: string, cn: string) {
+  try {
+    await apiHub('/english/practice', {
+      method: 'POST',
+      body: JSON.stringify({ word, cn }),
+    })
+    const rec = practice.value[word] || (practice.value[word] = {})
+    rec.cn = cn
+  } catch (e) { /* 静默：填字失败不该弹一堆 toast */ }
+}
+
+/** 标正误（同样只存本地）。 */
+async function judgeWord(word: string, ok: boolean) {
+  try {
+    await apiHub('/english/practice', {
+      method: 'POST',
+      body: JSON.stringify({ word, ok }),
+    })
+    const rec = practice.value[word] || (practice.value[word] = {})
+    rec.ok = ok
+  } catch (e: any) {
+    showToast('没记上：' + (e && e.message ? e.message : ''))
   }
 }
 
@@ -232,4 +291,23 @@ onMounted(load)
 .dw-word { font-weight: 500; }
 .dw-cn { color: var(--muted); }
 .dw-mark { width: 48px; text-align: center; font-size: 13px; }
+
+/* 错词练习：中文输入框 + 正误小按钮 */
+.dw-input {
+  width: 100%; border: 1px solid transparent; background: transparent;
+  border-radius: 6px; padding: 3px 6px; font-family: inherit; font-size: 13px;
+  color: var(--fg);
+}
+.dw-input:hover { border-color: rgba(37, 74, 52, .14); background: rgba(255, 255, 255, .6); }
+.dw-input:focus { outline: none; border-color: var(--primary); background: #fff; }
+.dw-judge {
+  width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-family: inherit; transition: all .15s;
+  border: 1px solid rgba(37, 74, 52, .16); background: transparent; color: var(--muted);
+  margin: 0 2px;
+}
+.dw-judge.miss:hover, .dw-judge.miss.on { border-color: #b4543c; color: #fff; background: #b4543c; }
+.dw-judge.done:hover, .dw-judge.done.on { border-color: var(--primary); color: #fff; background: var(--primary); }
+.dw-table td.dw-mark { width: 72px; text-align: center; white-space: nowrap; }
 </style>

@@ -40,6 +40,7 @@ router = APIRouter(prefix="/api/hub", tags=["hub"])
 # M1a：data 目录改由 config 单一来源（原为本文件硬编码），
 # 否则 HUB_DATA_DIR 环境变量只会改变 main.py 的落点而这里不跟着变。
 import config
+from common import safe_join
 from config import DATA_DIR, HUB_PORT, HUB_PUBLIC, HUB_ROOT
 
 SETTINGS_JSON = DATA_DIR / "settings.json"
@@ -383,6 +384,40 @@ class PlanDocToggleIn(BaseModel):
 
 
 # ---------------------------------------------------------------- 英语（2026-11-30）
+@router.get("/trans-img/{name:path}")
+def hub_trans_img(name: str):
+    """英语翻译作业里的图片。
+
+    翻译笔记在 `depot/homework/英语/英语翻译/`，**不在 vault 里**，
+    所以 `/img/` 找不到它们（那一条只服务 vault）。这里单独开一条。
+    """
+    from pathlib import Path as _P
+
+    # Obsidian 的粘贴图片落在**笔记的同级或上一级**（取决于附件设置），
+    # 实测这批在 `depot/homework/`（比 `英语翻译/` 高一层）。所以按顺序找。
+    # `E:\obsidian` 是**两层 junction**：`E:\obsidian` → `E:\obsidian-main\obsidian`，
+    # 而 `depot\homework` 又被单独指到 `E:\obsidian-vaults\depot-homework`。
+    # 粘贴的图片有的落在 junction 目标里、有的还留在真实路径下 —— 两边都得找。
+    bases = [
+        _P(r"E:\obsidian\depot\homework"),
+        _P(r"E:\obsidian-main\obsidian\depot\homework"),
+        _P(r"E:\obsidian-vaults\depot-homework"),
+        Path(config.OBSIDIAN_VAULT).parent / "depot" / "homework",
+    ]
+    candidates = []
+    for b in bases:
+        candidates.extend([b / "英语" / "英语翻译", b / "英语", b])
+    for root in candidates:
+        if not root.exists():
+            continue
+        try:
+            p = safe_join(root, name)
+        except Exception:  # noqa: BLE001
+            continue
+        if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            return FileResponse(str(p))
+    raise HTTPException(status_code=404, detail="图片不存在")
+
 @router.get("/info")
 def hub_info():
     """信息学习：文章列表 + 推荐视频（2026-11-30）。"""
@@ -406,6 +441,22 @@ def hub_english():
     """
     return en.summary()
 
+
+class WordPracticeIn(BaseModel):
+    date: str = ""
+    word: str
+    cn: str = ""
+    ok: Optional[bool] = None
+
+
+@router.post("/english/practice")
+def hub_english_practice(body: WordPracticeIn):
+    """错词练习：记一条「中文 + 正误」。
+
+    **只写中枢本地的 `word_practice.json`**，不碰 Obsidian ——
+    错词本是 hermes 生成的（结构不能手改），练习记录是中枢自己的事。
+    """
+    return en.practice_set(body.date, body.word, body.cn, body.ok)
 
 @router.get("/english/wrong")
 def hub_english_wrong(today: str = "", limit: int = Query(60, ge=1, le=300)):
