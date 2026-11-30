@@ -40,8 +40,13 @@ from . import writer as wr
 TASK_RE = re.compile(r"^(?P<indent>\s*)- \[(?P<mark>[ xX])\]\s+(?P<body>.+?)\s*$")
 HEADING_RE = re.compile(r"^(?P<hashes>#{1,6})\s+(?P<title>.+?)\s*$")
 
-# 跳过的路径片段（备份、日记、附件）
+# 跳过的路径片段（备份、日记、附件）。
+# 2026-11-30 主人要「多挑一些计划」：放开了 deeptutor/（那里有 `学习计划.md` 15 条任务），
+# 只留真正会重复/无关的三类。
 SKIP_PARTS = ("_附属", "日记", ".trash", ".obsidian")
+
+# 文件名里带这些词的也算计划（`目标看板` / `打卡台账` 这种）
+NAME_HINTS = ("计划", "目标", "打卡", "习惯", "复盘")
 
 PLAN_DIR_NAME = "计划"
 
@@ -63,12 +68,15 @@ def _is_plan_doc(p: Path, vroot: Path) -> bool:
     parts = rel.split("/")
     if PLAN_DIR_NAME in parts[:-1]:
         return True
-    # ② frontmatter 明确声明
+    # ② 文件名带「计划 / 目标 / 打卡 / 习惯 / 复盘」
+    if any(k in p.stem for k in NAME_HINTS):
+        return True
+    # ③ frontmatter 明确声明（plan / goal-board）
     try:
         head = p.read_text(encoding="utf-8", errors="ignore")[:600]
     except Exception:  # noqa: BLE001
         return False
-    return bool(re.search(r"^type:\s*plan\b", head, re.M))
+    return bool(re.search(r"^type:\s*(plan|goal-board)\b", head, re.M))
 
 
 def sources() -> List[Dict]:
@@ -151,10 +159,26 @@ def tasks(rel: str) -> Dict:
     # 去掉没有任务的章节
     sections = [s for s in sections if s["tasks"]]
 
+    # 没有 `- [ ]` 的文档（`目标看板` / `打卡台账` 这种）也别显示成空白 ——
+    # 给一份标题大纲，点开能看个大概结构。
+    outline = []
+    if not sections:
+        for i, line in enumerate(lines, start=1):
+            hm = HEADING_RE.match(line)
+            if hm:
+                outline.append({
+                    "line": i,
+                    "level": len(hm.group("hashes")),
+                    "title": hm.group("title").strip(),
+                })
+            if len(outline) >= 40:
+                break
+
     return {
         "rel": rel,
         "name": p.stem,
         "sections": sections,
+        "outline": outline,
         "counts": {"open": n_open, "done": n_done, "total": n_open + n_done},
     }
 
