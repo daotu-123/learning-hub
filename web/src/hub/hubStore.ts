@@ -559,6 +559,66 @@ export async function saveAnswer(
   }
 }
 
+/* ---------------- Obsidian 计划（2026-11-30） ----------------
+   中枢「计划」页原来读的是 `plans.json`，但主人从没自建过计划，那页一直是空的。
+   真正在用的计划是 Obsidian 里 `Template/计划/第一计划（作息）` 那 28 条 `- [ ]`。
+   所以这里直接读 vault、勾选回写笔记本身 —— 不复制数据、不另建账本。 */
+export const planDocState = reactive({
+  docs: [] as any[],
+  cur: '',
+  doc: null as any,
+  loading: false,
+})
+
+export async function loadPlanDocs() {
+  try {
+    const j: any = await apiHub('/plan-docs')
+    planDocState.docs = (j && j.items) || []
+    // 默认选第一条有任务的
+    if (!planDocState.cur) {
+      const first = planDocState.docs.find((d: any) => d.total > 0) || planDocState.docs[0]
+      if (first) await pickPlanDoc(first.rel)
+    }
+  } catch (e) {
+    planDocState.docs = []
+  }
+}
+
+export async function pickPlanDoc(rel: string) {
+  planDocState.cur = rel
+  planDocState.loading = true
+  try {
+    const j: any = await apiHub('/plan-doc?rel=' + encodeURIComponent(rel))
+    planDocState.doc = j
+  } catch (e: any) {
+    planDocState.doc = null
+    showToast('读计划失败：' + (e && e.message ? e.message : ''))
+  } finally {
+    planDocState.loading = false
+  }
+}
+
+/** 勾选一条任务 → 写回 Obsidian 笔记。 */
+export async function togglePlanTask(task: any) {
+  const rel = planDocState.cur
+  if (!rel) return
+  const willDone = !task.done
+  // 乐观更新：先翻 UI，失败再翻回去
+  task.done = willDone
+  try {
+    await apiHub('/plan-doc-toggle', {
+      method: 'POST',
+      body: JSON.stringify({ rel, line: task.line, done: willDone, text: task.text }),
+    })
+    // 更新 chip 上的计数
+    const d = planDocState.docs.find((x: any) => x.rel === rel)
+    if (d) { d.open += willDone ? -1 : 1; d.done += willDone ? 1 : -1 }
+  } catch (e: any) {
+    task.done = !willDone
+    showToast('没写上：' + (e && e.message ? e.message : '笔记可能被别处改过，刷新试试'))
+  }
+}
+
 /* ---------------- 复习 ---------------- */
 export async function loadReview() {
   const r = await apiHub('/review')

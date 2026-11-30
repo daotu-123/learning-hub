@@ -254,7 +254,7 @@ def test_no_v1_routes_and_count_matches_baseline(app):
 
     rows = dump(app)
     # 73 基线 + M2a 的 4 个身份端点 + M2c-P3 的 1 个媒体签名端点
-    assert len(rows) == 88, "路由条数变化了：%d（预期 88 = 87 + 1 答案编辑）" % len(rows)
+    assert len(rows) == 91, "路由条数变化了：%d（预期 91 = 88 + 3 Obsidian 计划）" % len(rows)
     v1_rows = [(m, p) for m, p in rows if p.startswith(API_V1)]
     assert not v1_rows, "出现了 /api/v1 路由，说明退化成了路由级别名：%r" % (v1_rows,)
 

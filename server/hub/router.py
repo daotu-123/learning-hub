@@ -30,6 +30,7 @@ from . import knowledge_reader as kr
 from . import retest_reader as rr
 from . import extra_reader as er
 from . import answer_editor as ae
+from . import plan_reader as pr
 from . import srs
 from . import writer as wr
 
@@ -371,6 +372,47 @@ def hub_plan_toggle(body: PlanToggleIn):
     except wr.HubWriteError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+
+# ---------------------------------------------------------------- Obsidian 计划（2026-11-30）
+class PlanDocToggleIn(BaseModel):
+    rel: str                    # vault 相对路径
+    line: int                   # 1 基行号
+    done: bool
+    text: str = ""              # 调用方看到的正文，用于防行号漂移
+
+
+@router.get("/plan-docs")
+def hub_plan_docs():
+    """Obsidian 里可用的计划文档（Template/计划/ 下的 md + frontmatter type: plan）。
+
+    中枢「更多 → 计划」页原来只有 `plans.json`（空的），真正在用的是 Obsidian 里的
+    `第一计划（作息）` 那 28 条任务。这里把它们列出来。
+    """
+    return {"items": pr.sources()}
+
+
+@router.get("/plan-doc")
+def hub_plan_doc(rel: str = Query(...)):
+    """一份计划文档的任务（按章节分组）。"""
+    try:
+        return pr.tasks(rel)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/plan-doc-toggle")
+def hub_plan_doc_toggle(body: PlanDocToggleIn):
+    """勾上/取消一条任务，原样写回 Obsidian 笔记（写前备份）。"""
+    res = pr.toggle(body.rel, body.line, body.done, body.text)
+    if not res.get("ok"):
+        reason = res.get("reason")
+        if reason == "content_mismatch":
+            raise HTTPException(
+                status_code=409,
+                detail="笔记内容已变化（行号漂移），请刷新后再勾",
+            )
+        raise HTTPException(status_code=400, detail="这条任务定位不到：%s" % reason)
+    return res
 
 @router.post("/plan-delete")
 def hub_plan_delete(body: PlanDeleteIn):
